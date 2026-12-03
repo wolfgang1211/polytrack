@@ -1,6 +1,6 @@
 # AlphaBoard Analytics | DURUM
 
-- Güncelleme: 2026-11-26T17:40+03:00
+- Güncelleme: 2026-12-03T22:25+03:00
 - Proje klasörü: `C:/Users/wolfgang/polytrack`
 - Son oturum: Cowork (Claude Opus 5.5), Hermes'ten devir. Yusuf bu turda commit, `cowork/kalshi` branch'ine push ve Vercel preview deploy'una açıkça izin verdi; production, main'e merge ve dosya silme hâlâ onaya bağlı.
 - Çalışma sırası: **ONAY BEKLİYOR** (açık iş yok).
@@ -169,6 +169,13 @@ main `c9f99ce` canlıda: önceki yayınlar + site geneli kontrast düzeltmeleri 
 - main `00485a3` (prod `dpl_67ceSmaA5sKqzqShppKbR3zNoZjj`, Yusuf onayı): Kalshi sekmesinde "Top series by daily pools", "Largest single-market pools", resmi puanlama formülü; `/api/liquidity/kalshi/recorder-health` (yalnız kayıt sayısı + ilk/son zaman; KV anahtarı kullanılmadan sunucu tarafında okunur).
 - Kayıt doğrulaması (canlı uç noktadan): 16:30:55 → 1 kayıt; 17:00:51 → 2; 17:30:42 → 3 (İstanbul). Her kayıt 300 market; program sayısı 7.023 → 7.022 → 7.021. Aralık 30 dk, beklendiği gibi.
 - ONAY BEKLİYOR: branch `cowork/kalshi-liquidity` `cd4c154` — 3–4–5 dilimi: tek "Polymarket | Kalshi" anahtarı başlık metni, Market Overview, LP fırsat kartları ve Reward farms'ı birlikte değiştiriyor; `/api/liquidity/kalshi/opportunities` (40 aday: en yüksek 24s $ hacim, ≥3 gün; canlı emir defteri, 5¢ içindeki derinlik; Polymarket ağırlıkları ve risk kuralları). Kalshi seçiliyken alttaki bölümlerde "hâlâ Polymarket verisi" notu. Test 516/516, tsc 0, lint 0 hata/24 uyarı; preview gerçek veriyle çalıştı (ilk kart "Jumanji: Open World Rotten Tomatoes score?", skor 80), konsolda yalnız önizleme alan adındaki Clarity CORS hatası.
+
+## YAYIN: Pro plan cron'ları + toplam ödül verisi düzeltmesi (2026-12-03 22:25)
+- main `2b66c46` + `0a81d59` (prod `dpl_6UyPfyYTgELUmhr7NogZfaX6RDQy`): vercel.json cron'ları — `/api/cron/lp-snapshot` `*/10 * * * *` (önce günde 1; harici 10 dk pinger artık çalışmıyordu), yeni `/api/cron/reward-universe` `15,45 * * * *`. Universe toplamı artık cron'la KV'ye (`poly:universe:latest`) yazılıyor, geçmiş `poly:universe:history` (~31 gün); `/api/liquidity/rewards/universe` KV < 2 sa ise onu, değilse canlı hesap verir; `/api/liquidity/rewards/universe/history` eklendi. Kalshi top taraması 504'te de tekrar deniyor.
+- Kanıt (canlı, kimse çağırmadan): universe cron 18:45:53Z → 117.264 $ / 8.794; 19:15:51Z → 114.962 $ / 8.795; uç nokta `source:"cron"`. lp-snapshot 19:00:01Z ve 19:20:28Z yazdı, sağlık `healthy`; Kalshi kaydı 19:00:02Z (116 kayıt).
+- Düşüş gerçek: Polymarket CLOB rewards listesi elle 18 sayfa toplandı → 8.823 market / 116.610 $/gün (AlphaBoard 115.396 $ / 8.813 ile uyumlu). Dünkü 324–350 bin $'ın nedeni geçmiş kaydı olmadığı için doğrulanamadı; artık geçmiş tutuluyor.
+- Runtime hataları (7 gün): Kalshi top-events yenilemesi 4× 504 (son 3 Ara 03:30Z) → düzeltildi; Kalshi rewards kısmi tarama 4× (eski tam sonuç korunuyor, kullanıcıya etkisi yok).
+- Harcama limiti: Vercel API faturalama verisini vermiyor ("Plan not found"); kontrol Hermes talimatıyla Yusuf'a/Hermes'e bırakıldı.
 
 ## Sıradaki görevler | Yusuf onayı bekleniyor
 1. **Trafik takibi (birkaç gün)**: Vercel Analytics / Clarity; Kalshi sayfasına gelen ziyaret, AI referrer'ları.
