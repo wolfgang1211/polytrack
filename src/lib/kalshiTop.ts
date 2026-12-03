@@ -111,7 +111,7 @@ export async function scanKalshiTopMarkets(opts: {
         break;
       } catch (e) {
         const delay = 1000 * 2 ** attempt; // 1s, 2s, 4s, 8s, 16s
-        if (e instanceof KalshiError && e.status === 503 && attempt < RATE_LIMIT_RETRIES && now() - t0 + delay <= budget) {
+        if (e instanceof KalshiError && (e.status === 503 || e.status === 504) && attempt < RATE_LIMIT_RETRIES && now() - t0 + delay <= budget) {
           attempt++;
           await wait(delay);
           continue;

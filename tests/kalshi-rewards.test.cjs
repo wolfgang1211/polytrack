@@ -128,8 +128,37 @@ test('comparison: Polymarket pools come from every rewarded market (CLOB list), 
   assert.match(src, /Pools: every market with an active reward\. Top APR: from the screener's top ~400 markets/);
   assert.match(src, /filter\(a => a < 1000\)/);
   const route = fs.readFileSync(path.join(root, 'src/app/api/liquidity/rewards/universe/route.ts'), 'utf8');
-  assert.match(route, /fetchRewardUniverse\(\)/);
-  assert.match(route, /if \(!u\.complete\) throw/);
+  assert.match(route, /readLatestUniverse\(\)/);
+  assert.match(route, /if \(live\?\.complete\)/);
+});
+
+test('reward universe: cron recomputes every 30 min into KV; readers get KV when < 2 h old; partial totals are never stored', async () => {
+  const store = load('src/lib/rewardUniverseStore.ts');
+  const u = { markets: [{ conditionId: 'a', dailyRate: 10 }, { conditionId: 'b', dailyRate: 30 }, { conditionId: 'c', dailyRate: 20 }], pages: 1, complete: true };
+  const s = store.summarize(u, Date.parse('2026-12-03T18:15:00Z'));
+  assert.equal(s.totalDailyRewards, 60);
+  assert.equal(s.marketsWithRewards, 3);
+  assert.equal(s.medianDailyRate, 20);
+  assert.equal(s.maxDailyRate, 30);
+  assert.equal(s.maxConditionId, 'b');
+  assert.equal(s.receivedAt, '2026-12-03T18:15:00.000Z');
+  assert.equal(await store.saveUniverse({ ...s, complete: false }), false);
+  assert.equal(store.isFresh(s, Date.parse('2026-12-03T20:14:00Z')), true);
+  assert.equal(store.isFresh(s, Date.parse('2026-12-03T20:16:00Z')), false);
+  assert.equal(store.isFresh(null), false);
+  assert.equal(await store.computeUniverse(async () => null), null);
+  const vercel = JSON.parse(fs.readFileSync(path.join(root, 'vercel.json'), 'utf8'));
+  const crons = Object.fromEntries(vercel.crons.map(c => [c.path, c.schedule]));
+  assert.equal(crons['/api/cron/lp-snapshot'], '*/30 * * * *');
+  assert.equal(crons['/api/cron/reward-universe'], '15,45 * * * *');
+  const cron = fs.readFileSync(path.join(root, 'src/app/api/cron/reward-universe/route.ts'), 'utf8');
+  assert.match(cron, /Bearer \$\{secret\}/);
+  assert.match(cron, /saveUniverse\(s\)/);
+});
+
+test('Kalshi top scan retries a 504 gateway timeout like a 503', () => {
+  const src = fs.readFileSync(path.join(root, 'src/lib/kalshiTop.ts'), 'utf8');
+  assert.match(src, /\(e\.status === 503 \|\| e\.status === 504\) && attempt < RATE_LIMIT_RETRIES/);
 });
 
 test('cache layer caches only complete scans; a cold partial scan is still returned', async () => {
