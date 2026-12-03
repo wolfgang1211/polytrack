@@ -149,7 +149,7 @@ test('reward universe: cron recomputes every 30 min into KV; readers get KV when
   assert.equal(await store.computeUniverse(async () => null), null);
   const vercel = JSON.parse(fs.readFileSync(path.join(root, 'vercel.json'), 'utf8'));
   const crons = Object.fromEntries(vercel.crons.map(c => [c.path, c.schedule]));
-  assert.equal(crons['/api/cron/lp-snapshot'], '*/30 * * * *');
+  assert.equal(crons['/api/cron/lp-snapshot'], '*/10 * * * *'); // the recorder health check expects a 10-min cadence
   assert.equal(crons['/api/cron/reward-universe'], '15,45 * * * *');
   const cron = fs.readFileSync(path.join(root, 'src/app/api/cron/reward-universe/route.ts'), 'utf8');
   assert.match(cron, /Bearer \$\{secret\}/);
