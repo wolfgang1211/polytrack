@@ -1,6 +1,6 @@
 # AlphaBoard Analytics | DURUM
 
-- Güncelleme: 2026-12-03T22:25+03:00
+- Güncelleme: 2026-12-03T23:55+03:00
 - Proje klasörü: `C:/Users/wolfgang/polytrack`
 - Son oturum: Cowork (Claude Opus 5.5), Hermes'ten devir. Yusuf bu turda commit, `cowork/kalshi` branch'ine push ve Vercel preview deploy'una açıkça izin verdi; production, main'e merge ve dosya silme hâlâ onaya bağlı.
 - Çalışma sırası: **ONAY BEKLİYOR** (açık iş yok).
@@ -176,6 +176,10 @@ main `c9f99ce` canlıda: önceki yayınlar + site geneli kontrast düzeltmeleri 
 - Düşüş gerçek: Polymarket CLOB rewards listesi elle 18 sayfa toplandı → 8.823 market / 116.610 $/gün (AlphaBoard 115.396 $ / 8.813 ile uyumlu). Dünkü 324–350 bin $'ın nedeni geçmiş kaydı olmadığı için doğrulanamadı; artık geçmiş tutuluyor.
 - Runtime hataları (7 gün): Kalshi top-events yenilemesi 4× 504 (son 3 Ara 03:30Z) → düzeltildi; Kalshi rewards kısmi tarama 4× (eski tam sonuç korunuyor, kullanıcıya etkisi yok).
 - Harcama limiti: Vercel API faturalama verisini vermiyor ("Plan not found"); kontrol Hermes talimatıyla Yusuf'a/Hermes'e bırakıldı.
+
+## YAYIN: Kalshi 3–4–5 dilimi (2026-12-03 23:55, Yusuf "yayına al")
+- main `b1880e8` (prod `dpl_6GVxDGoV2w7KkqH4a5HjUhmzogGK`): Liquidity Hub'da tek "Polymarket | Kalshi" anahtarı başlık metni, Market Overview, LP fırsat kartları ve Reward farms'ı birlikte değiştiriyor; `/api/liquidity/kalshi/opportunities`. Branch güncel main'e rebase edildi; test 518/518, tsc 0, lint 0 hata/24 uyarı.
+- Canlı doğrulama: Kalshi seçilince alt başlık Kalshi'ye dönüyor, 3 kart (ilk "Werwulf Rotten Tomatoes score?", link `/markets/kalshi/KXRT-WER-55`), Reward farms sekmesi Kalshi'ye senkron, "Polymarket verisi" notu görünüyor; API 40 fırsat, 40'ında da derinlik var. Soğuk önbellekteki ilk yanıtta derinlik eksikti (CDN 60 sn), sonra düzeldi. Konsol hatası 0.
 
 ## Sıradaki görevler | Yusuf onayı bekleniyor
 1. **Trafik takibi (birkaç gün)**: Vercel Analytics / Clarity; Kalshi sayfasına gelen ziyaret, AI referrer'ları.
