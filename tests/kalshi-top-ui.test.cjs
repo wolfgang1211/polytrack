@@ -109,7 +109,7 @@ test('stale cache: an old scan is flagged as refreshing and the client polls the
   assert.match(src, /Date\.parse\(next\.receivedAt\) > since/);
   assert.match(src, /refreshing…/);
   const route = fs.readFileSync(path.join(root, 'src/app/api/kalshi/top/route.ts'), 'utf8');
-  assert.match(route, /s-maxage=30'/);
+  assert.match(route, /s-maxage=60, stale-while-revalidate=600'/);
 });
 
 test('load failure shows a message and a retry hint', () => {

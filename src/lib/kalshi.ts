@@ -99,6 +99,9 @@ function price01(v: unknown): number | null {
   return round4(v) === v ? v : null;
 }
 const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v : null);
+/** Kalshi sometimes sends Markdown emphasis in titles ("Will average **gas prices** be above…"); show plain text. */
+export const plainTitle = (v: string): string => v.replace(/\*\*(.+?)\*\*/g, '$1').replace(/__(.+?)__/g, '$1');
+const titleText = (v: unknown) => { const t = text(v); return t === null ? null : plainTitle(t); };
 const timestamp = (v: unknown) => (typeof v === 'string' && Number.isFinite(Date.parse(v)) ? v : null);
 
 /** A displayable quote needs a price strictly inside (0,1) and a positive size; otherwise both null. */
@@ -120,9 +123,9 @@ export function normalizeMarket(raw: unknown): KalshiMarket | null {
   return {
     ticker,
     eventTicker,
-    title: text(raw.title),
-    yesLabel: text(raw.yes_sub_title),
-    noLabel: text(raw.no_sub_title),
+    title: titleText(raw.title),
+    yesLabel: titleText(raw.yes_sub_title),
+    noLabel: titleText(raw.no_sub_title),
     status: status as KalshiStatus,
     marketType: text(raw.market_type),
     closeTime: timestamp(raw.close_time),

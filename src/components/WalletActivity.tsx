@@ -6,6 +6,7 @@ import {
 } from 'recharts';
 import type { RecentTrade, Position } from '@/types';
 import { detectCategory, formatCurrency, positionPnl } from '@/lib/utils';
+import { loadWalletActivity } from '@/lib/walletActivityClient';
 
 /* ─────────────────────────── helpers ─────────────────────────── */
 
@@ -73,10 +74,8 @@ export default function WalletActivity({ address, positions }: { address: string
   useEffect(() => {
     if (!address) return;
     setLoading(true);
-    fetch(`/api/wallet/${address}/activity`)
-      .then(r => r.json())
-      .then(d => { if (Array.isArray(d?.trades)) setTrades(d.trades); })
-      .catch(() => {})
+    loadWalletActivity(address)
+      .then(list => { if (list) setTrades(list); })
       .finally(() => setLoading(false));
   }, [address]);
 

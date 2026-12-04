@@ -4,7 +4,7 @@
    Units stay honest: Kalshi volume and open interest are CONTRACT COUNTS, never dollars.
    If the time budget or the source's rate limit stops the scan early, the result says so (complete=false) and
    the page must show that it is a partial scan; it is never presented as a full ranking. */
-import { KalshiError, getKalshiJson, isOpenListable, normalizeMarket, parseNextCursor, type KalshiMarket } from '@/lib/kalshi';
+import { KalshiError, getKalshiJson, isOpenListable, normalizeMarket, parseNextCursor, plainTitle, type KalshiMarket } from '@/lib/kalshi';
 import { fetchKalshiEvent } from '@/lib/kalshiEvents';
 
 export const SCAN_PAGE_LIMIT = 1000;      // Kalshi's documented max page size for GET /markets
@@ -163,7 +163,7 @@ export async function scanKalshiTopMarkets(opts: {
     const closes = top.map(m => m.closeTime).filter((c): c is string => c !== null).sort();
     return {
       eventTicker,
-      title: (e?.title || null) ?? top[0].title ?? eventTicker,
+      title: (e?.title ? plainTitle(e.title) : null) ?? top[0].title ?? eventTicker,
       category: e?.category ?? null,
       image: e?.image ?? null,
       volume24hContracts: b.vol,

@@ -117,3 +117,25 @@ test('upstream failure is unavailable, never a successful empty fill feed', asyn
   assert.equal(res.status, 502);
   assert.doesNotMatch(await res.text(), /secret diagnostic/);
 });
+
+test('wallet activity returns slim rows with a CDN cache header', async () => {
+  mock.method(globalThis, 'fetch', async () => json(page([row()])));
+  const activity = load('src/app/api/wallet/[address]/activity/route.ts');
+  const res = await activity.GET(new NextRequest(`http://localhost/api/wallet/${wallet}/activity`), { params: Promise.resolve({ address: wallet }) });
+  const body = await res.json();
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get('cache-control'), /s-maxage=120/);
+  const allowed = new Set(['asset', 'outcome', 'outcomeIndex', 'price', 'side', 'size', 'timestamp', 'usdcSize']);
+  assert.ok(Object.keys(body.trades[0]).every(k => allowed.has(k)));
+  assert.equal(body.trades[0].side, 'BUY');
+  assert.equal(body.trades[0].title, undefined);
+});
+
+test('wallet page components share one activity request', () => {
+  const fs = require('node:fs');
+  for (const f of ['src/components/WalletActivity.tsx', 'src/components/WalletSidebar.tsx']) {
+    const src = fs.readFileSync(f, 'utf8');
+    assert.match(src, /loadWalletActivity\(address\)/);
+    assert.doesNotMatch(src, /fetch\(`\/api\/wallet\/\$\{address\}\/activity`\)/);
+  }
+});

@@ -3,6 +3,13 @@ import { NextResponse } from 'next/server';
 import { dataFailure, isWallet, PublicDataUnavailable, readTrades } from '@/lib/publicDataApi';
 
 const MAX_PAGES = 20;
+// The wallet page only reads these fields (hour/weekday rhythm, buy/sell split, sizes),
+// so the response carries nothing else. Full rows made busy wallets ~15 MB per call.
+const ACTIVITY_CACHE = 'public, s-maxage=120, stale-while-revalidate=600';
+
+function slim(t: { side?: string; outcome?: string; outcomeIndex?: number; asset?: string; size?: number; price?: number; usdcSize?: number; timestamp?: number }) {
+  return { side: t.side, outcome: t.outcome, outcomeIndex: t.outcomeIndex, asset: t.asset, size: t.size, price: t.price, usdcSize: t.usdcSize, timestamp: t.timestamp };
+}
 
 export async function GET(req: NextRequest, ctx: RouteContext<'/api/wallet/[address]/activity'>) {
   const { address } = await ctx.params;
@@ -20,7 +27,7 @@ export async function GET(req: NextRequest, ctx: RouteContext<'/api/wallet/[addr
       const result = await readTrades(params, signal);
       for (const trade of result.data) {
         if (trade.proxyWallet.toLowerCase() !== address.toLowerCase() || trade.timestamp < 1 || trade.timestamp > end) throw new PublicDataUnavailable();
-        trades.push(trade);
+        trades.push(slim(trade));
       }
       if (!result.truncated) break;
       if (!result.nextCursor || seen.has(result.nextCursor)) throw new PublicDataUnavailable();
@@ -28,7 +35,7 @@ export async function GET(req: NextRequest, ctx: RouteContext<'/api/wallet/[addr
       if (page === MAX_PAGES - 1) truncated = true;
     }
     trades.sort((a, b) => (b.timestamp ?? 0) - (a.timestamp ?? 0));
-    return NextResponse.json({ trades, count: trades.length, truncated }, { headers: { 'Cache-Control': 'no-store' } });
+    return NextResponse.json({ trades, count: trades.length, truncated }, { headers: { 'Cache-Control': ACTIVITY_CACHE } });
   } catch (error) {
     return dataFailure(error);
   }

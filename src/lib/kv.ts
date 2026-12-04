@@ -29,3 +29,18 @@ export const kvLPush = (key: string, value: string) => cmd<number>(['LPUSH', key
 export const kvLTrim = (key: string, start: number, stop: number) => cmd(['LTRIM', key, start, stop]);
 export const kvLRange = (key: string, start: number, stop: number) => cmd<string[]>(['LRANGE', key, start, stop]);
 export const kvLLen = (key: string) => cmd<number>(['LLEN', key]);
+/** SET via a POST body, for values too large to put in a URL path (e.g. cached scans). */
+export async function kvSetBody(key: string, value: string, ttlSec: number): Promise<boolean> {
+  if (!kvEnabled) return false;
+  try {
+    const res = await fetch(`${URL_}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(['SET', key, value, 'EX', ttlSec]),
+      cache: 'no-store',
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}

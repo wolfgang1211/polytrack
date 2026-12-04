@@ -1,5 +1,6 @@
 import { unstable_cache } from 'next/cache';
 import { scanKalshiRewardFarms, type KalshiRewardsScan } from '@/lib/kalshiRewards';
+import { readStoredRewards } from '@/lib/kalshiScanStore';
 
 /* Shared data cache: one scan (~70 market batches) serves every visitor for 5 minutes, refreshed in the background.
    Only complete scans are cached; a partial one is returned uncached on a cold cache and never replaces a complete one.
@@ -21,4 +22,9 @@ export async function readKalshiRewards(get: () => Promise<KalshiRewardsScan> = 
     if (e instanceof PartialKalshiRewards) return e.scan;
     throw e;
   }
+}
+
+/** KV copy kept warm by the kalshi-warm cron first; the cached scan only when that copy is missing or stale. */
+export async function readKalshiRewardsWarm(): Promise<KalshiRewardsScan> {
+  return (await readStoredRewards()) ?? readKalshiRewards();
 }

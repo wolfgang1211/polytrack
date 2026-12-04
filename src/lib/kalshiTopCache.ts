@@ -1,5 +1,6 @@
 import { unstable_cache } from 'next/cache';
 import { scanKalshiTopMarkets, type KalshiTopScan } from '@/lib/kalshiTop';
+import { readStoredTop } from '@/lib/kalshiScanStore';
 
 /* Bump the key whenever the scan's shape or budget changes: the data cache outlives a deployment.
    Shared data cache (Vercel Data Cache): one full scan serves every visitor for 15 minutes, then it is refreshed in
@@ -37,4 +38,5 @@ export async function readKalshiTop(cached: () => Promise<KalshiTopScan>): Promi
   }
 }
 
-export const getCachedKalshiTop = (): Promise<KalshiTopScan> => readKalshiTop(cachedCompleteScan);
+/** KV copy kept warm by the kalshi-warm cron first; the cached scan only when that copy is missing or stale. */
+export const getCachedKalshiTop = async (): Promise<KalshiTopScan> => (await readStoredTop()) ?? readKalshiTop(cachedCompleteScan);

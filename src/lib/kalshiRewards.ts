@@ -3,7 +3,7 @@
    period reward (centi-cents, per period), a Target Size (contracts per side) and a Discount Factor (bps).
    Markets: GET /markets?tickers=… (public) for title, quotes, sizes, 24h price change and close time.
    Every figure here is either a program number or derived from public quotes; estimates are labelled as such. */
-import { getKalshiJson, KalshiError } from '@/lib/kalshi';
+import { getKalshiJson, KalshiError, plainTitle } from '@/lib/kalshi';
 import { DEFAULT_CAPITAL, estimateDailyReward } from '@/lib/kalshiEstimate';
 export { DEFAULT_CAPITAL, estimateDailyReward, sideShare } from '@/lib/kalshiEstimate';
 import { KALSHI_SNAP_MARKETS, type KalshiSnapshotRow } from '@/lib/kalshiSnapshots';
@@ -147,7 +147,7 @@ export function buildFarm(p: Program, m: Record<string, unknown>, now: number): 
     ticker: p.ticker,
     eventTicker: p.eventTicker || (typeof m.event_ticker === 'string' ? m.event_ticker : ''),
     seriesTicker: p.seriesTicker,
-    question: (typeof m.title === 'string' && m.title) || p.ticker,
+    question: (typeof m.title === 'string' && m.title && plainTitle(m.title)) || p.ticker,
     volume24hContracts: num(m.volume_24h_fp) ?? 0,
     liquidity,
     spread: yesAsk - yesBid,
@@ -241,7 +241,7 @@ export async function scanKalshiRewardFarms(opts: { getJson?: JsonGetter; wait?:
 
   // Rankings over EVERY program (priced or not): which series and markets pay the most per day.
   const periodDaysOf = (p: Program) => Math.max((Date.parse(p.end) - Date.parse(p.start)) / DAY_MS, 1 / 24);
-  const titleOf = (t: string) => { const m = markets.get(t); return m && typeof m.title === 'string' && m.title ? m.title : null; };
+  const titleOf = (t: string) => { const m = markets.get(t); return m && typeof m.title === 'string' && m.title ? plainTitle(m.title) : null; };
   const topMarkets: KalshiMarketPool[] = [...programs].sort((a, b) => dailyOf(b) - dailyOf(a)).slice(0, TOP_POOL_MARKETS)
     .map(p => ({ ticker: p.ticker, title: titleOf(p.ticker), seriesTicker: p.seriesTicker, dailyRate: dailyOf(p), periodReward: p.periodReward, periodDays: periodDaysOf(p) }));
   const bySeries = new Map<string, { daily: number; markets: number; best: Program }>();

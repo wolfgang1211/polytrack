@@ -1,5 +1,5 @@
 import { getKalshiJson, kalshiErrorResponse, normalizeOrderbook, type KalshiOrderbook } from '@/lib/kalshi';
-import { readKalshiRewards } from '@/lib/kalshiRewardsCache';
+import { readKalshiRewardsWarm } from '@/lib/kalshiRewardsCache';
 import { buildKalshiOpportunity } from '@/lib/kalshiOpportunities';
 
 // Kalshi LP opportunity cards: reward-program candidates (cached scan) + live order books, scored like Polymarket's.
@@ -8,7 +8,7 @@ const BOOK_CONCURRENCY = 4;
 
 export async function GET() {
   try {
-    const { candidates } = await readKalshiRewards();
+    const { candidates } = await readKalshiRewardsWarm();
     const books = new Map<string, KalshiOrderbook>();
     let i = 0;
     const worker = async () => {

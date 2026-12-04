@@ -8,7 +8,8 @@ export interface RewardUniverseSummary {
   totalDailyRewards: number; marketsWithRewards: number; medianDailyRate: number; maxDailyRate: number; maxConditionId: string | null;
   pages: number; complete: boolean; receivedAt: string;
 }
-export interface UniverseHistoryPoint { ts: string; total: number; markets: number }
+// max / maxId (added 2026-12-04): the largest single pool, so a sudden jump in the total can be traced to a market.
+export interface UniverseHistoryPoint { ts: string; total: number; markets: number; max?: number; maxId?: string | null }
 
 export const UNIVERSE_LATEST_KEY = 'poly:universe:latest';
 export const UNIVERSE_HISTORY_KEY = 'poly:universe:history';
@@ -40,7 +41,7 @@ export async function computeUniverse(fetchUniverse: () => Promise<RewardUnivers
 export async function saveUniverse(s: RewardUniverseSummary): Promise<boolean> {
   if (!kvEnabled || !s.complete) return false;
   await kvSet(UNIVERSE_LATEST_KEY, JSON.stringify(s));
-  await kvLPush(UNIVERSE_HISTORY_KEY, JSON.stringify({ ts: s.receivedAt, total: Math.round(s.totalDailyRewards), markets: s.marketsWithRewards }));
+  await kvLPush(UNIVERSE_HISTORY_KEY, JSON.stringify({ ts: s.receivedAt, total: Math.round(s.totalDailyRewards), markets: s.marketsWithRewards, max: Math.round(s.maxDailyRate), maxId: s.maxConditionId }));
   await kvLTrim(UNIVERSE_HISTORY_KEY, 0, UNIVERSE_HISTORY_MAX - 1);
   return true;
 }

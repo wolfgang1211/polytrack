@@ -240,8 +240,8 @@ test('rankings over every program: top series (with titles) and largest single-m
 
 test('API strips the snapshot rows and records history only from complete scans; cron records Kalshi without failing Polymarket', () => {
   const route = fs.readFileSync(path.join(root, 'src/app/api/liquidity/kalshi/rewards/route.ts'), 'utf8');
-  assert.match(route, /const \{ snapshot, candidates: _candidates, \.\.\.scan \} = await readKalshiRewards\(\)/);
-  assert.match(route, /if \(scan\.complete\) recordKalshiSnapshot/);
+  assert.match(route, /const \{ snapshot, candidates: _candidates, \.\.\.scan \} = await readKalshiRewardsWarm\(\)/);
+  assert.match(route, /if \(scan\.complete && recent\) recordKalshiSnapshot/);
   const cron = fs.readFileSync(path.join(root, 'src/app/api/cron/lp-snapshot/route.ts'), 'utf8');
   assert.match(cron, /const wrote = await recordLpSnapshot\(farms, true\);[\s\S]*try \{[\s\S]*recordKalshiSnapshot/);
   const snaps = load('src/lib/kalshiSnapshots.ts');

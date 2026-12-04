@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Position, RecentTrade } from '@/types';
 import { formatCurrency, isPositionOpen } from '@/lib/utils';
+import { loadWalletActivity } from '@/lib/walletActivityClient';
 
 function Row({ label, value, valueClass = 'text-ink/75' }: { label: string; value: string; valueClass?: string }) {
   return (
@@ -31,10 +32,8 @@ export default function WalletSidebar({
   useEffect(() => {
     if (!address) return;
     let live = true;
-    fetch(`/api/wallet/${address}/activity`)
-      .then(r => r.json())
-      .then(d => { if (live && Array.isArray(d?.trades)) setTrades(d.trades); })
-      .catch(() => {});
+    loadWalletActivity(address)
+      .then(list => { if (live && list) setTrades(list); });
     return () => { live = false; };
   }, [address]);
 
