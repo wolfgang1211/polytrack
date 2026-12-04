@@ -1,9 +1,15 @@
 # AlphaBoard Analytics | DURUM
 
-- Güncelleme: 2026-12-04T18:15+03:00
+- Güncelleme: 2026-12-04T16:40+03:00
 - Proje klasörü: `C:/Users/wolfgang/polytrack`
 - Son oturum: Cowork (Claude Opus 5.5), Hermes'ten devir. Yusuf bu turda commit, `cowork/kalshi` branch'ine push ve Vercel preview deploy'una açıkça izin verdi; production, main'e merge ve dosya silme hâlâ onaya bağlı.
-- Çalışma sırası: **ONAY BEKLİYOR** — `cowork/kalshi-liquidity-2` (172e37f) production onayı bekliyor.
+- Çalışma sırası: **ONAY BEKLİYOR** (açık iş yok; genel test bulguları aşağıda, düzeltme onayı bekliyor).
+
+## Yayın: Kalshi 4 bölüm + genel test (2026-12-04, Yusuf onayıyla)
+- main `758b3bd` (ff merge), production dpl_GoaE2szVwkHNyQ4rnnxe82g1wmqQ READY. Merge öncesi node --test 521/521, tsc exit 0. Canlı /liquidity Kalshi sekmesinde 4 bölüm görünüyor, konsol hatası yok.
+- Genel test (canlı, yerleşik tarayıcı): 21 sayfa 200, /analytics 404 (bayrak kapalı, beklenen), 404 sayfası doğru. Sayfalarda NaN/undefined yok. Universe (cron, 13:15Z) $100.9K / 8,869 market; /polymarket-lp-rewards metni ($1+ havuzlar 7,594 market, $100,073) tutarlı. Recorder'lar sağlıklı (Poly 1100 snapshot, Kalshi 152).
+- Bulgular: (1) `/api/wallet/[address]/cash-flows` 500 "Missing ALCHEMY_POLYGON_RPC_URL"; arayüzde kullanılmıyor. (2) Cüzdan sayfası `/api/wallet/[address]/activity` uç noktasını iki bileşenden çağırıyor, no-store, 20 sayfaya kadar; test cüzdanında yanıt 14.8 MB, ~5 sn (maliyet/hız riski). (3) Kalshi uçları CDN soğukken yavaş: /api/kalshi/top 45.8 sn, kalshi/opportunities 33.9 sn, kalshi/rewards 21.6 sn; sonra cache HIT ~0.1 sn. (4) Universe geçmişinde birkaç saatlik 115K→145K→114K sıçramaları var; nedeni doğrulanmadı. (5) Kozmetik: Kalshi başlıklarında ham `**...**`.
+- Sonraki küçük adım: Yusuf onaylarsa (2) ve (5) düzeltmesi, (3) için cron ile ısıtma.
 
 ## Kalshi Liquidity 4 bölüm (2026-12-04, branch `cowork/kalshi-liquidity-2`, commit `172e37f`)
 - Son adım: Kalshi seçiliyken Price History (1D/1W), LP Calculator, Market Depth, Reward Simulator Kalshi verisiyle çalışıyor. Yeni uçlar: `/api/liquidity/kalshi/depth`, `/api/liquidity/kalshi/price-history`; tahmin mantığı `src/lib/kalshiEstimate.ts` (istemci güvenli).
