@@ -1,9 +1,16 @@
 # AlphaBoard Analytics | DURUM
 
-- Güncelleme: 2026-12-03T23:55+03:00
+- Güncelleme: 2026-12-04T18:15+03:00
 - Proje klasörü: `C:/Users/wolfgang/polytrack`
 - Son oturum: Cowork (Claude Opus 5.5), Hermes'ten devir. Yusuf bu turda commit, `cowork/kalshi` branch'ine push ve Vercel preview deploy'una açıkça izin verdi; production, main'e merge ve dosya silme hâlâ onaya bağlı.
-- Çalışma sırası: **ONAY BEKLİYOR** (açık iş yok).
+- Çalışma sırası: **ONAY BEKLİYOR** — `cowork/kalshi-liquidity-2` (172e37f) production onayı bekliyor.
+
+## Kalshi Liquidity 4 bölüm (2026-12-04, branch `cowork/kalshi-liquidity-2`, commit `172e37f`)
+- Son adım: Kalshi seçiliyken Price History (1D/1W), LP Calculator, Market Depth, Reward Simulator Kalshi verisiyle çalışıyor. Yeni uçlar: `/api/liquidity/kalshi/depth`, `/api/liquidity/kalshi/price-history`; tahmin mantığı `src/lib/kalshiEstimate.ts` (istemci güvenli).
+- Kapılar: tsc exit 0, `node --test` 521/521, eslint 0 hata / 24 uyarı (taban), diff-check temiz.
+- Preview: dpl_6Pdq9SRGNG38YQLee5hHuFcYUirP READY. Yerleşik tarayıcıda kabul: 4 bölüm dolu (ör. KXRT-DUNE-75 depth 200, price-history 1w 200, simülatör günlük $40.79), konsol hatası yok; Polymarket görünümü değişmedi.
+- Bilinen küçük not: bazı Kalshi başlıkları ham `**...**` işareti içeriyor (kozmetik), aynı başlıklı farklı eşik marketleri listede tekrar görünüyor.
+- Engel: yok. Sonraki küçük adım: Yusuf "yayına al" derse main'e merge + production. Backtest ve Vacancy Radar kayıt birikince.
 
 ## Şu anki aşama
 main `c9f99ce` canlıda: önceki yayınlar + site geneli kontrast düzeltmeleri (iki temada da Markets sayfasında WCAG AA altı metin yok).
