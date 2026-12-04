@@ -1,9 +1,14 @@
 # AlphaBoard Analytics | DURUM
 
-- Güncelleme: 2026-12-04T17:35+03:00
+- Güncelleme: 2026-12-04T21:10+03:00
 - Proje klasörü: `C:/Users/wolfgang/polytrack`
 - Son oturum: Cowork (Claude Opus 5.5), Hermes'ten devir. Yusuf bu turda commit, `cowork/kalshi` branch'ine push ve Vercel preview deploy'una açıkça izin verdi; production, main'e merge ve dosya silme hâlâ onaya bağlı.
-- Çalışma sırası: **ONAY BEKLİYOR** — `cowork/kalshi-liquidity-2` `b8bec58` production onayı bekliyor.
+- Çalışma sırası: **ONAY BEKLİYOR** — `cowork/kalshi-liquidity-2` `2ff105c` production onayı bekliyor.
+
+## Kalshi kilitli havuzlar (2026-12-04, commit `2ff105c`)
+- Kontrol: KXEOWEEK-26NOV21 (dönem 15-21 Kas) Kalshi'de hâlâ aktif, kapanış 5 Ara 15:00Z; ödül programı da aktif. Veri doğru, ama defter 1¢'ye kilitli (Yes bid yok, ask 1¢), iki taraflı kotasyon mümkün değil; havuz kimseye ödemiyor.
+- Düzeltme: "Largest single-market pools" listesi 1¢/99¢'ye kilitli defterleri atlıyor (`pinnedAtBound`), atlanan sayısını not olarak gösteriyor; cache anahtarı v7. Toplamlar değişmedi.
+- Preview dpl_ExkcTCH8kCgPhQe1CrsXRicTZKq2: 35 kilitli havuz atlandı, KXEOWEEK ve KXONIONACT-2027 listeden çıktı; kalan ONION 2028/2030 gerçek iki taraflı (8/9¢, 27/28¢). node --test 528/528, tsc 0, eslint 0 hata.
 
 ## Genel test düzeltmeleri (2026-12-04, branch `cowork/kalshi-liquidity-2`, commit `b8bec58`)
 - Cüzdan: activity yanıtı yalnız kullanılan alanlar + CDN cache (s-maxage=120, swr=600); iki bileşen tek isteği paylaşıyor. Preview kanıtı: test cüzdanında tek istek, 14.8 MB → 3.3 MB (ağda 243 KB), ikinci istek cache HIT 129 ms; "16002 trades analyzed".
