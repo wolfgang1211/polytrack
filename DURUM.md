@@ -1,9 +1,17 @@
 # AlphaBoard Analytics | DURUM
 
-- Güncelleme: 2026-12-04T16:40+03:00
+- Güncelleme: 2026-12-04T17:35+03:00
 - Proje klasörü: `C:/Users/wolfgang/polytrack`
 - Son oturum: Cowork (Claude Opus 5.5), Hermes'ten devir. Yusuf bu turda commit, `cowork/kalshi` branch'ine push ve Vercel preview deploy'una açıkça izin verdi; production, main'e merge ve dosya silme hâlâ onaya bağlı.
-- Çalışma sırası: **ONAY BEKLİYOR** (açık iş yok; genel test bulguları aşağıda, düzeltme onayı bekliyor).
+- Çalışma sırası: **ONAY BEKLİYOR** — `cowork/kalshi-liquidity-2` `b8bec58` production onayı bekliyor.
+
+## Genel test düzeltmeleri (2026-12-04, branch `cowork/kalshi-liquidity-2`, commit `b8bec58`)
+- Cüzdan: activity yanıtı yalnız kullanılan alanlar + CDN cache (s-maxage=120, swr=600); iki bileşen tek isteği paylaşıyor. Preview kanıtı: test cüzdanında tek istek, 14.8 MB → 3.3 MB (ağda 243 KB), ikinci istek cache HIT 129 ms; "16002 trades analyzed".
+- Kalshi soğuk gecikme: yeni cron `/api/cron/kalshi-warm` (5,20,35,50 her saat) rewards ve open-market taramalarını KV'ye yazar; okuyucular taze KV kopyasını önce kullanır, yoksa eski yol. Preview'da cron çalışmadığı için fallback doğrulandı (rewards 21 sn, beklenen); KV yolu production'da ilk cron sonrası doğrulanacak.
+- Kozmetik: Kalshi market/event/ödül başlıklarında `**` temizlendi (preview yanıtlarında 0).
+- Universe sıçramaları: nedeni geriye dönük doğrulanamadı (geçmişte yalnız toplam ve market sayısı vardı). Artık her geçmiş noktası en büyük havuzu da (max, maxId) kaydediyor.
+- Kapılar: tsc exit 0, node --test 527/527, eslint 0 hata / 24 uyarı, diff-check temiz. Preview dpl_ABGi2T37WzcLWATAFsmP6iHMPKdc READY.
+- Engel: yok. Sonraki küçük adım: Yusuf onayıyla production; sonra kalshi-warm cron çıktısını ve hızları ölç.
 
 ## Yayın: Kalshi 4 bölüm + genel test (2026-12-04, Yusuf onayıyla)
 - main `758b3bd` (ff merge), production dpl_GoaE2szVwkHNyQ4rnnxe82g1wmqQ READY. Merge öncesi node --test 521/521, tsc exit 0. Canlı /liquidity Kalshi sekmesinde 4 bölüm görünüyor, konsol hatası yok.
