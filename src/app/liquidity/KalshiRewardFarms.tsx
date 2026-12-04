@@ -178,6 +178,12 @@ export function KalshiPoolRankings({ data }: { data: KalshiRewardsScan | null })
             </li>
           ))}
         </ol>
+        {data.topMarketsPinnedSkipped ? (
+          <p className="mt-3 text-[10px] text-ink/55" data-kalshi-pinned="">
+            {data.topMarketsPinnedSkipped.toLocaleString('en-US')} larger {data.topMarketsPinnedSkipped === 1 ? 'pool is' : 'pools are'} not listed:
+            the book is pinned at 1¢ or 99¢, so there is no room to quote both sides and the pool pays no one.
+          </p>
+        ) : null}
       </div>
       <p className="lg:col-span-2 text-[10px] text-ink/55">
         Kalshi does not publish who earns its liquidity rewards, so there is no maker leaderboard here. These rankings show where

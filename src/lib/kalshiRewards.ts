@@ -73,7 +73,8 @@ export interface KalshiRewardsScan {
   maxTicker: string | null;
   snapshot: KalshiSnapshotRow[];  // compact rows for the history recorder: the 300 largest daily pools
   topSeries: KalshiSeriesPool[];  // series paying the most per day across all their markets
-  topMarkets: KalshiMarketPool[]; // single markets with the largest daily pools
+  topMarkets: KalshiMarketPool[]; // single markets with the largest daily pools (markets pinned at 1¢/99¢ left out)
+  topMarketsPinnedSkipped?: number; // larger pools left out of topMarkets because the book is pinned at 1¢ or 99¢
   candidates: KalshiRewardFarm[]; // LP-opportunity candidates: top 40 by 24h $ volume, >= 3 days to close
   complete: boolean;            // false when some market batches could not be fetched
   receivedAt: string;
@@ -110,6 +111,15 @@ export function parseProgram(raw: unknown): Program | null {
     targetSize: ts !== null && ts > 0 ? ts : null,
     discountFactor: df !== null && df >= 0 ? df / 10_000 : null,
   };
+}
+
+/** True when the book is pinned at the price bound (Yes ask at 1¢ with no Yes bid, or Yes bid at 99¢ with no ask):
+ *  there is no room to quote the other side, so Kalshi's two-sided snapshots cannot happen and the pool pays nobody. */
+export function pinnedAtBound(m: Record<string, unknown> | undefined): boolean {
+  if (!m) return false;
+  const bid = num(m.yes_bid_dollars), ask = num(m.yes_ask_dollars);
+  const hasBid = bid !== null && bid > 0, hasAsk = ask !== null && ask < 1;
+  return (!hasBid && hasAsk && (ask as number) <= 0.01) || (!hasAsk && hasBid && (bid as number) >= 0.99);
 }
 
 export function buildFarm(p: Program, m: Record<string, unknown>, now: number): KalshiRewardFarm | null {
@@ -242,7 +252,12 @@ export async function scanKalshiRewardFarms(opts: { getJson?: JsonGetter; wait?:
   // Rankings over EVERY program (priced or not): which series and markets pay the most per day.
   const periodDaysOf = (p: Program) => Math.max((Date.parse(p.end) - Date.parse(p.start)) / DAY_MS, 1 / 24);
   const titleOf = (t: string) => { const m = markets.get(t); return m && typeof m.title === 'string' && m.title ? plainTitle(m.title) : null; };
-  const topMarkets: KalshiMarketPool[] = [...programs].sort((a, b) => dailyOf(b) - dailyOf(a)).slice(0, TOP_POOL_MARKETS)
+  const byDaily = [...programs].sort((a, b) => dailyOf(b) - dailyOf(a));
+  const quotable = byDaily.filter(p => !pinnedAtBound(markets.get(p.ticker)));
+  const shown = quotable.slice(0, TOP_POOL_MARKETS);
+  const floor = shown.length ? dailyOf(shown[shown.length - 1]) : Infinity;
+  const topMarketsPinnedSkipped = byDaily.filter(p => dailyOf(p) >= floor && pinnedAtBound(markets.get(p.ticker))).length;
+  const topMarkets: KalshiMarketPool[] = shown
     .map(p => ({ ticker: p.ticker, title: titleOf(p.ticker), seriesTicker: p.seriesTicker, dailyRate: dailyOf(p), periodReward: p.periodReward, periodDays: periodDaysOf(p) }));
   const bySeries = new Map<string, { daily: number; markets: number; best: Program }>();
   for (const p of programs) {
@@ -288,6 +303,7 @@ export async function scanKalshiRewardFarms(opts: { getJson?: JsonGetter; wait?:
     maxTicker: biggest?.ticker ?? null,
     topSeries,
     topMarkets,
+    topMarketsPinnedSkipped,
     candidates: farms.filter(f => f.daysToResolve == null || f.daysToResolve >= MIN_HORIZON_DAYS)
       .sort((a, b) => dollarVolume(b) - dollarVolume(a)).slice(0, OPPORTUNITY_CANDIDATES),
     snapshot: [...farms].sort((a, b) => b.dailyRate - a.dailyRate).slice(0, KALSHI_SNAP_MARKETS).map(f => ({

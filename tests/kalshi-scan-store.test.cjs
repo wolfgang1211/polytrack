@@ -35,3 +35,13 @@ test('Kalshi titles drop Markdown emphasis', () => {
   assert.equal(plainTitle('No markup here'), 'No markup here');
   assert.equal(plainTitle('2 * 3 is **six**'), '2 * 3 is six');
 });
+
+test('pools pinned at 1c or 99c are recognised (no room to quote both sides)', () => {
+  const { pinnedAtBound } = createLoader()('src/lib/kalshiRewards.ts');
+  assert.equal(pinnedAtBound({ yes_bid_dollars: null, yes_ask_dollars: '0.0100' }), true);
+  assert.equal(pinnedAtBound({ yes_bid_dollars: '0.9900', yes_ask_dollars: null }), true);
+  assert.equal(pinnedAtBound({ yes_bid_dollars: '0.4000', yes_ask_dollars: '0.4200' }), false);
+  assert.equal(pinnedAtBound({ yes_bid_dollars: null, yes_ask_dollars: '0.3000' }), false); // one-sided but room to bid
+  assert.equal(pinnedAtBound({}), false); // empty book: anyone can quote
+  assert.equal(pinnedAtBound(undefined), false);
+});
