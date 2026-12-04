@@ -315,8 +315,53 @@ test('Liquidity Hub: one platform switch drives header, overview, cards and rewa
   assert.match(page, /polymarket: '\/api\/liquidity\/opportunities'/);
   assert.match(page, /<RewardFarmsCompare platform=\{platform\} onPlatformChange=\{setPlatform\} \/>/);
   assert.match(page, /The sections below still use Polymarket data/);
-  assert.match(page, /<PriceHistorySection opps=\{oppsBy\.polymarket\} \/>/);
+  assert.match(page, /<PriceHistorySection key="poly-ph" opps=\{oppsBy\.polymarket\} \/>/);
   assert.match(page, /Total 24h Vol \(est\.\)/);
   const scan = load('src/lib/kalshiRewards.ts');
   assert.equal(scan.OPPORTUNITY_CANDIDATES, 40);
+});
+
+
+test('Kalshi depth: same MarketDepth shape as Polymarket — best price first, cumulative $ outward, asks from No bids', () => {
+  const { kalshiDepth } = load('src/lib/kalshiDepth.ts');
+  const { normalizeOrderbook } = load('src/lib/kalshi.ts');
+  const book = normalizeOrderbook({ orderbook_fp: { yes_dollars: [['0.3600', '50.00'], ['0.4000', '100.00']], no_dollars: [['0.5000', '10.00'], ['0.5800', '200.00']] } });
+  const d = kalshiDepth('KXT-1', book);
+  assert.equal(d.tokenId, 'KXT-1');
+  assert.deepEqual(d.bids.map(l => l.price), [0.4, 0.36]);
+  assert.ok(Math.abs(d.bids[1].total - (0.4 * 100 + 0.36 * 50)) < 1e-9);
+  assert.deepEqual(d.asks.map(l => +l.price.toFixed(2)), [0.42, 0.5]);
+  assert.ok(Math.abs(d.spread - 0.02) < 1e-9);
+  assert.ok(d.qualityScore > 0 && d.qualityScore <= 100);
+});
+
+test('Kalshi calculator/simulator estimate: same Target-Size rule as the reward table, scales with the amount', () => {
+  const est = load('src/lib/kalshiEstimate.ts');
+  const o = { rewardsDailyRate: 100, bestBid: 0.4, bestAsk: 0.42, bidSizeAtBest: 200, askSizeAtBest: 300, rewardsMinSize: 1000 };
+  const r1 = est.kalshiRewardEstimate(o, 1000);
+  assert.ok(Math.abs(r1.daily - est.estimateDailyReward(100, { yesBid: 0.4, yesAsk: 0.42, yesBidSize: 200, yesAskSize: 300 }, 1000, 1000)) < 1e-9);
+  assert.ok(Math.abs(r1.share - r1.daily / 100) < 1e-12);
+  assert.ok(est.kalshiRewardEstimate(o, 200).daily < r1.daily);
+  assert.deepEqual(est.kalshiRewardEstimate(o, 0), { share: 0, daily: 0 });
+  assert.deepEqual(est.kalshiRewardEstimate({ ...o, rewardsDailyRate: 0 }, 1000), { share: 0, daily: 0 });
+  // client-safe module: no server imports
+  const src = fs.readFileSync(path.join(root, 'src/lib/kalshiEstimate.ts'), 'utf8');
+  assert.doesNotMatch(src, /from '@\/lib\/(kalshi|kv|kalshiSnapshots)'/);
+});
+
+test('Liquidity Hub (Kalshi): price history, calculator, depth and simulator use Kalshi data; Polymarket view unchanged', () => {
+  const page = fs.readFileSync(path.join(root, 'src/app/liquidity/page.tsx'), 'utf8');
+  assert.match(page, /<PriceHistorySection key="kalshi-ph" opps=\{opps\} historyUrl=\{kalshiHistoryUrl\} windows=\{\['1d', '1w'\]\} \/>/);
+  assert.match(page, /<LPCalculator key="kalshi-calc" opps=\{opps\} estimate=\{kalshiRewardEstimate\} platformLabel="Kalshi" currency="USD" \/>/);
+  assert.match(page, /<MarketDepthSection key="kalshi-depth" opps=\{opps\} depthUrl=\{kalshiDepthUrl\} \/>/);
+  assert.match(page, /<RewardSimulator key="kalshi-sim" opps=\{opps\} estimate=\{kalshiRewardEstimate\} platformLabel="Kalshi" currency="USD" \/>/);
+  assert.match(page, /\/api\/liquidity\/kalshi\/depth\?ticker=/);
+  assert.match(page, /\/api\/liquidity\/kalshi\/price-history\?ticker=/);
+  for (const c of ['<LPCalculator key="poly-calc" opps={oppsBy.polymarket} />', '<MarketDepthSection key="poly-depth" opps={oppsBy.polymarket} />', '<RewardSimulator key="poly-sim" opps={oppsBy.polymarket} />']) {
+    assert.ok(page.includes(c), c);
+  }
+  const ph = fs.readFileSync(path.join(root, 'src/app/api/liquidity/kalshi/price-history/route.ts'), 'utf8');
+  assert.match(ph, /\{ '1d': '24h', '1w': '7d' \}/);
+  const depth = fs.readFileSync(path.join(root, 'src/app/api/liquidity/kalshi/depth/route.ts'), 'utf8');
+  assert.match(depth, /assertTicker\(/);
 });

@@ -66,5 +66,9 @@ export function buildKalshiOpportunity(f: KalshiRewardFarm, book: KalshiOrderboo
     rewardsMinSize: f.targetSize,
     rewardsMaxSpread: null,
     estDailyReward: f.estDailyReward,
+    bidSizeAtBest: book?.yesBids.length ? Math.max(...book.yesBids.filter(l => l.price === bestBid).map(l => l.size), 0) : f.yesBidSize,
+    askSizeAtBest: book?.yesAsks.length ? Math.max(...book.yesAsks.filter(l => l.price === bestAsk).map(l => l.size), 0) : f.yesAskSize,
   };
 }
+
+export { kalshiRewardEstimate } from '@/lib/kalshiEstimate';

@@ -44,6 +44,9 @@ export interface LPOpportunity {
   rewardsMinSize: number | null;     // min qualifying order size (shares)
   rewardsMaxSpread: number | null;   // max distance from mid to qualify (¢)
   estDailyReward: number;            // $1K capital's est. share of the daily pool
+  // Kalshi only: contracts resting at the best Yes bid / best Yes ask, used by the Kalshi reward estimate.
+  bidSizeAtBest?: number;
+  askSizeAtBest?: number;
 }
 
 interface ClobBook {

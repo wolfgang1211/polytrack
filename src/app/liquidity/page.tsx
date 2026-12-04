@@ -12,6 +12,7 @@ import type { LPOpportunity } from '@/app/api/liquidity/opportunities/route';
 import type { MarketDepth } from '@/app/api/liquidity/depth/route';
 import type { PriceHistory } from '@/app/api/liquidity/price-history/route';
 import RewardFarmsCompare, { type Platform } from './RewardFarmsCompare';
+import { kalshiRewardEstimate } from '@/lib/kalshiEstimate';
 import FarmChanges from './FarmChanges';
 import Backtester from './Backtester';
 import RecorderHealth from './RecorderHealth';
@@ -395,7 +396,7 @@ function DepthBar({ levels, best, side, maxTotal }: {
   );
 }
 
-function MarketDepthSection({ opps }: { opps: LPOpportunity[] }) {
+function MarketDepthSection({ opps, depthUrl }: { opps: LPOpportunity[]; depthUrl?: (o: LPOpportunity) => string }) {
   // Derived default (no setState-in-effect): top opportunity until user picks.
   const [choice, setChoice] = useState<LPOpportunity | null>(null);
   const selected = choice ?? opps[0] ?? null;
@@ -407,11 +408,11 @@ function MarketDepthSection({ opps }: { opps: LPOpportunity[] }) {
   useEffect(() => {
     if (!selected?.tokenId) return;
     const tokenId = selected.tokenId;
-    fetch(`/api/liquidity/depth?tokenId=${tokenId}`)
+    fetch(depthUrl ? depthUrl(selected) : `/api/liquidity/depth?tokenId=${tokenId}`)
       .then(r => r.json())
       .then(d => setFetched({ tokenId, depth: d }))
       .catch(() => setFetched({ tokenId, depth: null }));
-  }, [selected]);
+  }, [selected, depthUrl]);
 
   const maxTotal = Math.max(
     depth?.bids[depth.bids.length - 1]?.total ?? 0,
@@ -574,7 +575,10 @@ function MarketDepthSection({ opps }: { opps: LPOpportunity[] }) {
 // daily_reward ≈ your_share × daily_volume × 0.001
 const MAKER_REBATE_RATE = 0.001;
 
-function RewardSimulator({ opps }: { opps: LPOpportunity[] }) {
+/** A platform's own reward estimate for `amount` of capital in one market (Kalshi passes its Target-Size rule). */
+type RewardEstimate = (o: LPOpportunity, amount: number) => { share: number; daily: number };
+
+function RewardSimulator({ opps, estimate, platformLabel = 'Polymarket', currency = 'USDC' }: { opps: LPOpportunity[]; estimate?: RewardEstimate; platformLabel?: string; currency?: string }) {
   // Derived default (no setState-in-effect): top opportunity until user picks.
   const [choice, setChoice] = useState<LPOpportunity | null>(null);
   const selected = choice ?? opps[0] ?? null;
@@ -582,13 +586,16 @@ function RewardSimulator({ opps }: { opps: LPOpportunity[] }) {
 
   const amt = parseFloat(amount) || 0;
   const totalLiquidity = (selected?.liquidity ?? 0) || 10_000;
-  const yourShare      = amt / (totalLiquidity + amt);
   const dailyVol       = selected?.volume24h ?? 0;
   // Prefer the market's REAL daily reward pool over the rebate heuristic.
   const hasRealPool    = (selected?.rewardsDailyRate ?? 0) > 0;
-  const dailyReward    = hasRealPool
-    ? yourShare * (selected?.rewardsDailyRate ?? 0)
-    : yourShare * dailyVol * MAKER_REBATE_RATE;
+  const platformEst    = estimate && selected && hasRealPool ? estimate(selected, amt) : null;
+  const yourShare      = platformEst ? platformEst.share : amt / (totalLiquidity + amt);
+  const dailyReward    = platformEst
+    ? platformEst.daily
+    : hasRealPool
+      ? yourShare * (selected?.rewardsDailyRate ?? 0)
+      : yourShare * dailyVol * MAKER_REBATE_RATE;
   const monthlyReward  = dailyReward * 30;
   const yearlyReward   = dailyReward * 365;
   const apr            = amt > 0 ? (yearlyReward / amt) * 100 : 0;
@@ -624,7 +631,7 @@ function RewardSimulator({ opps }: { opps: LPOpportunity[] }) {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-ink/55 mb-2">Your Liquidity Amount (USDC)</label>
+            <label className="block text-xs font-semibold text-ink/55 mb-2">Your Liquidity Amount ({currency})</label>
             <div className="flex gap-2">
               <div className="relative flex-1">
                 <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-ink/55 font-bold">$</span>
@@ -655,13 +662,16 @@ function RewardSimulator({ opps }: { opps: LPOpportunity[] }) {
               <>
                 <strong className="text-emerald-400">Real reward pool:</strong> this market pays{' '}
                 <strong className="text-ink/55">{formatCurrency(selected?.rewardsDailyRate ?? 0, true)}/day</strong> to makers
-                (Polymarket liquidity rewards program). Estimate = your_share × daily pool.
+                ({platformLabel} liquidity rewards program).{' '}
+                {estimate
+                  ? 'Estimate: your amount split between the best Yes and No bids, each side scored up to the Target Size against the size already at the best price.'
+                  : 'Estimate = your_share × daily pool.'}{' '}
                 Actual payouts depend on spread tightness, uptime and two-sidedness.
               </>
             ) : (
               <>
                 <strong className="text-ink/55">Formula:</strong> your_share × daily_volume × {(MAKER_REBATE_RATE * 100).toFixed(1)}% maker rebate rate.
-                Estimates only; actual rewards depend on spread, fill rate, and Polymarket&apos;s reward program.
+                Estimates only; actual rewards depend on spread, fill rate, and {platformLabel}&apos;s reward program.
               </>
             )}
           </div>
@@ -708,7 +718,7 @@ const PH_WINDOWS = [
 ] as const;
 type PHWindow = typeof PH_WINDOWS[number]['key'];
 
-function PriceHistorySection({ opps }: { opps: LPOpportunity[] }) {
+function PriceHistorySection({ opps, historyUrl, windows = PH_WINDOWS.map(w => w.key) }: { opps: LPOpportunity[]; historyUrl?: (o: LPOpportunity, win: PHWindow) => string; windows?: PHWindow[] }) {
   // Derived default (no setState-in-effect): top opportunity until user picks.
   const [choice, setChoice] = useState<LPOpportunity | null>(null);
   const selected = choice ?? opps[0] ?? null;
@@ -724,11 +734,11 @@ function PriceHistorySection({ opps }: { opps: LPOpportunity[] }) {
   useEffect(() => {
     if (!selected?.tokenId) return;
     const k = `${selected.tokenId}|${win}`;
-    fetch(`/api/liquidity/price-history?tokenId=${selected.tokenId}&interval=${win}`)
+    fetch(historyUrl ? historyUrl(selected, win) : `/api/liquidity/price-history?tokenId=${selected.tokenId}&interval=${win}`)
       .then(r => r.json())
       .then(d => setFetched({ key: k, hist: d?.points ? (d as PriceHistory) : null }))
       .catch(() => setFetched({ key: k, hist: null }));
-  }, [selected, win]);
+  }, [selected, win, historyUrl]);
 
   const data = useMemo(
     () => (hist?.points ?? []).map(p => ({ t: p.t, price: +(p.p * 100).toFixed(2) })),
@@ -742,7 +752,7 @@ function PriceHistorySection({ opps }: { opps: LPOpportunity[] }) {
     <section>
       <SectionHeader index="[04]" label="Price History" controls={
         <div className="flex gap-0.5 rounded-xl glass p-0.5">
-          {PH_WINDOWS.map(w => (
+          {PH_WINDOWS.filter(w => windows.includes(w.key)).map(w => (
             <button key={w.key} onClick={() => setWin(w.key)}
               className={`relative rounded-lg px-3 py-1 text-[11px] font-bold transition-all
                 ${win === w.key ? 'text-ink' : 'text-ink/55 hover:text-ink/60'}`}>
@@ -844,7 +854,7 @@ function PriceHistorySection({ opps }: { opps: LPOpportunity[] }) {
    6) LP CALCULATOR — compare markets for the same capital
 ════════════════════════════════════════════════════════════════ */
 
-function LPCalculator({ opps }: { opps: LPOpportunity[] }) {
+function LPCalculator({ opps, estimate, platformLabel = 'Polymarket', currency = 'USDC' }: { opps: LPOpportunity[]; estimate?: RewardEstimate; platformLabel?: string; currency?: string }) {
   const [amount, setAmount] = useState('1000');
   // Default = top 3 opportunities; becomes user-controlled after any toggle.
   const [pickedState, setPicked] = useState<string[] | null>(null);
@@ -860,19 +870,22 @@ function LPCalculator({ opps }: { opps: LPOpportunity[] }) {
       .filter(o => picked.includes(o.conditionId))
       .map(o => {
         const totalLiquidity = (o.liquidity || 0) || 10_000;
-        const yourShare      = amt / (totalLiquidity + amt);
-        // Prefer the market's REAL daily reward pool (Polymarket liquidity
+        // Prefer the market's REAL daily reward pool (the platform's liquidity
         // rewards program); fall back to the maker-rebate estimate otherwise.
         const hasRealPool    = (o.rewardsDailyRate ?? 0) > 0;
-        const dailyReward    = hasRealPool
-          ? yourShare * o.rewardsDailyRate
-          : yourShare * (o.volume24h ?? 0) * MAKER_REBATE_RATE;
+        const platformEst    = estimate && hasRealPool ? estimate(o, amt) : null;
+        const yourShare      = platformEst ? platformEst.share : amt / (totalLiquidity + amt);
+        const dailyReward    = platformEst
+          ? platformEst.daily
+          : hasRealPool
+            ? yourShare * o.rewardsDailyRate
+            : yourShare * (o.volume24h ?? 0) * MAKER_REBATE_RATE;
         const monthly        = dailyReward * 30;
         const apr            = amt > 0 ? (dailyReward * 365 / amt) * 100 : 0;
         return { o, yourShare, dailyReward, monthly, apr, hasRealPool };
       })
       .sort((a, b) => b.dailyReward - a.dailyReward);
-  }, [opps, picked, amt]);
+  }, [opps, picked, amt, estimate]);
 
   const best = rows[0];
 
@@ -888,7 +901,7 @@ function LPCalculator({ opps }: { opps: LPOpportunity[] }) {
         {/* Capital input */}
         <div className="flex flex-wrap items-end gap-4">
           <div>
-            <label className="block text-xs font-semibold text-ink/55 mb-2">Capital to deploy (USDC)</label>
+            <label className="block text-xs font-semibold text-ink/55 mb-2">Capital to deploy ({currency})</label>
             <div className="relative w-44">
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-ink/55 font-bold">$</span>
               <input type="number" min="0" value={amount} onChange={e => setAmount(e.target.value)}
@@ -968,7 +981,9 @@ function LPCalculator({ opps }: { opps: LPOpportunity[] }) {
         )}
 
         <p className="text-[10px] text-ink/55 leading-relaxed">
-          Markets with an active Polymarket reward program use their <span className="text-emerald-400 font-semibold">real daily pool</span> (your_share × daily pool); others fall back to your_share × 24h_volume × {(MAKER_REBATE_RATE * 100).toFixed(1)}% maker rebate. Actual rewards depend on spread, fill rate and Polymarket&apos;s scoring.
+          {estimate
+            ? <>Every market here has an active {platformLabel} reward pool. Estimate: your capital split between the best Yes and No bids, each side scored up to the Target Size against the size already at the best price (the same rule as the reward table). Actual rewards depend on uptime, price placement and competition.</>
+            : <>Markets with an active {platformLabel} reward program use their <span className="text-emerald-400 font-semibold">real daily pool</span> (your_share × daily pool); others fall back to your_share × 24h_volume × {(MAKER_REBATE_RATE * 100).toFixed(1)}% maker rebate. Actual rewards depend on spread, fill rate and {platformLabel}&apos;s scoring.</>}
         </p>
       </div>
     </section>
@@ -1007,6 +1022,8 @@ const OPP_ENDPOINT: Record<Platform, string> = {
   kalshi: '/api/liquidity/kalshi/opportunities',
 };
 const kalshiHref = (o: LPOpportunity) => `/markets/kalshi/${encodeURIComponent(o.conditionId)}`;
+const kalshiDepthUrl = (o: LPOpportunity) => `/api/liquidity/kalshi/depth?ticker=${encodeURIComponent(o.conditionId)}`;
+const kalshiHistoryUrl = (o: LPOpportunity, win: string) => `/api/liquidity/kalshi/price-history?ticker=${encodeURIComponent(o.conditionId)}&interval=${win}`;
 
 export default function LiquidityPage() {
   // One platform switch drives the header, Market Overview, LP Opportunities and Reward farms.
@@ -1127,17 +1144,28 @@ export default function LiquidityPage() {
         <LPOpportunitiesSection key="polymarket" opps={opps} loading={oppsLoading} />
       )}
       <RewardFarmsCompare platform={platform} onPlatformChange={setPlatform} />
-      {isKalshi && (
-        <p className="rounded-xl px-4 py-3 text-xs text-ink/60" data-polymarket-only-note=""
-          style={{ background: 'rgba(var(--ink-rgb),0.03)', border: '1px solid rgba(var(--ink-rgb),0.07)' }}>
-          The sections below still use Polymarket data. Kalshi versions are on the way.
-        </p>
+      {isKalshi ? (
+        <>
+          <PriceHistorySection key="kalshi-ph" opps={opps} historyUrl={kalshiHistoryUrl} windows={['1d', '1w']} />
+          <LPCalculator key="kalshi-calc" opps={opps} estimate={kalshiRewardEstimate} platformLabel="Kalshi" currency="USD" />
+          <MarketDepthSection key="kalshi-depth" opps={opps} depthUrl={kalshiDepthUrl} />
+          <RewardSimulator key="kalshi-sim" opps={opps} estimate={kalshiRewardEstimate} platformLabel="Kalshi" currency="USD" />
+          <p className="rounded-xl px-4 py-3 text-xs text-ink/60" data-polymarket-only-note=""
+            style={{ background: 'rgba(var(--ink-rgb),0.03)', border: '1px solid rgba(var(--ink-rgb),0.07)' }}>
+            The sections below still use Polymarket data. Kalshi versions of pool changes and the backtest need a few more
+            days of recorded Kalshi history.
+          </p>
+          <FarmChanges />
+        </>
+      ) : (
+        <>
+          <FarmChanges />
+          <PriceHistorySection key="poly-ph" opps={oppsBy.polymarket} />
+          <LPCalculator key="poly-calc" opps={oppsBy.polymarket} />
+          <MarketDepthSection key="poly-depth" opps={oppsBy.polymarket} />
+          <RewardSimulator key="poly-sim" opps={oppsBy.polymarket} />
+        </>
       )}
-      <FarmChanges />
-      <PriceHistorySection opps={oppsBy.polymarket} />
-      <LPCalculator opps={oppsBy.polymarket} />
-      <MarketDepthSection opps={oppsBy.polymarket} />
-      <RewardSimulator opps={oppsBy.polymarket} />
       <Backtester />
       <RecorderHealth />
       <ModelValidation />

@@ -4,11 +4,12 @@
    Markets: GET /markets?tickers=… (public) for title, quotes, sizes, 24h price change and close time.
    Every figure here is either a program number or derived from public quotes; estimates are labelled as such. */
 import { getKalshiJson, KalshiError } from '@/lib/kalshi';
+import { DEFAULT_CAPITAL, estimateDailyReward } from '@/lib/kalshiEstimate';
+export { DEFAULT_CAPITAL, estimateDailyReward, sideShare } from '@/lib/kalshiEstimate';
 import { KALSHI_SNAP_MARKETS, type KalshiSnapshotRow } from '@/lib/kalshiSnapshots';
 
 type JsonGetter = (path: string, query?: Record<string, string>) => Promise<unknown>;
 
-export const DEFAULT_CAPITAL = 1_000;          // $ of quoting capital the estimates assume, split across both sides
 export const TOP_FARMS = 30;                   // ranked rows returned, like the Polymarket screener
 export const THIN_APR = 1000;                  // est. APR at or above this = thin / uncontested market
 export const TOP_THIN = 10;                    // thin rows appended after the ranked list
@@ -109,27 +110,6 @@ export function parseProgram(raw: unknown): Program | null {
     targetSize: ts !== null && ts > 0 ? ts : null,
     discountFactor: df !== null && df >= 0 ? df / 10_000 : null,
   };
-}
-
-/** Share of one side's pool for `contracts` resting at the reference price, against competing size of
-    max(Target Size, size already at the best bid) — a floor, like the Polymarket screener's $10K. */
-export function sideShare(contracts: number, targetSize: number | null, sizeAtBest: number): number {
-  if (!(contracts > 0)) return 0;
-  // Scoring counts at most Target Size per side, so size beyond it earns nothing extra (cheap 1¢ contracts would
-  // otherwise look like a near-total share).
-  const scored = targetSize ? Math.min(contracts, targetSize) : contracts;
-  const competing = Math.max(targetSize ?? 0, sizeAtBest, 0);
-  return scored / (competing + scored);
-}
-
-/** $1K split evenly: half buys Yes at the best Yes bid, half buys No at the best No bid (1 − yes ask). */
-export function estimateDailyReward(dailyRate: number, q: { yesBid: number; yesAsk: number; yesBidSize: number; yesAskSize: number }, targetSize: number | null, capital = DEFAULT_CAPITAL): number {
-  const half = capital / 2;
-  const yesContracts = q.yesBid > 0 ? half / q.yesBid : 0;
-  const noPrice = 1 - q.yesAsk;
-  const noContracts = noPrice > 0 ? half / noPrice : 0;
-  const share = (sideShare(yesContracts, targetSize, q.yesBidSize) + sideShare(noContracts, targetSize, q.yesAskSize)) / 2;
-  return dailyRate * share;
 }
 
 export function buildFarm(p: Program, m: Record<string, unknown>, now: number): KalshiRewardFarm | null {
