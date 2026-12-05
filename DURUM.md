@@ -1,9 +1,14 @@
 # AlphaBoard Analytics | DURUM
 
-- Güncelleme: 2026-12-04T21:10+03:00
+- Güncelleme: 2026-12-05T16:25+03:00
 - Proje klasörü: `C:/Users/wolfgang/polytrack`
 - Son oturum: Cowork (Claude Opus 5.5), Hermes'ten devir. Yusuf bu turda commit, `cowork/kalshi` branch'ine push ve Vercel preview deploy'una açıkça izin verdi; production, main'e merge ve dosya silme hâlâ onaya bağlı.
-- Çalışma sırası: **ONAY BEKLİYOR** — `cowork/kalshi-liquidity-2` `2ff105c` production onayı bekliyor.
+- Çalışma sırası: **ONAY BEKLİYOR** (açık iş yok).
+
+## Yayın: genel test düzeltmeleri (2026-12-05, Yusuf onayıyla)
+- main `5e2ffd1` (ff merge), production dpl_DW65Y1Tf9meKYKFEipbhbfRoPTEE READY. Merge öncesi node --test 528/528, tsc exit 0.
+- kalshi-warm cron kanıtı: 13:20Z çalıştı; KV kopyaları rewards 13:20:12Z, top 13:21:17Z. Önbelleği atlayan istekler: kalshi/rewards 330 ms (önce ~21 sn), kalshi/opportunities 412 ms (önce ~23-34 sn), kalshi/top 567 ms (önce ~46 sn). Kilitli havuz atlanan: 42.
+- Sonraki küçük adım: Kalshi Backtest ve Vacancy Radar, yeterli kayıt birikince (Yusuf onayıyla).
 
 ## Kalshi kilitli havuzlar (2026-12-04, commit `2ff105c`)
 - Kontrol: KXEOWEEK-26NOV21 (dönem 15-21 Kas) Kalshi'de hâlâ aktif, kapanış 5 Ara 15:00Z; ödül programı da aktif. Veri doğru, ama defter 1¢'ye kilitli (Yes bid yok, ask 1¢), iki taraflı kotasyon mümkün değil; havuz kimseye ödemiyor.
