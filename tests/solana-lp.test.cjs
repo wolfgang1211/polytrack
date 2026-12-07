@@ -124,3 +124,84 @@ test('client: no key -> no request and empty result; with key -> header auth, 50
     if (saved === undefined) delete process.env.COINGECKO_API_KEY; else process.env.COINGECKO_API_KEY = saved;
   }
 });
+
+/* ---------- page snapshot + SSR markup (not visual proof) ---------- */
+const React = require('react');
+const { renderToStaticMarkup } = require('react-dom/server');
+const page = load('src/lib/solanaLpPage.ts');
+const View = load('src/app/solana/SolanaLpView.tsx').default;
+const AT = new Date('2026-12-08T00:00:00Z');
+const pool = (address, o = {}) => ({
+  address, name: `SYN${address} / SOL`, dex: 'raydium-clmm', createdAtMs: AT.getTime() - 40 * 86_400_000, reserveUsd: 500_000,
+  volume24hUsd: 200_000, tx24h: 100, feePct: 0.25, baseTokenId: null, quoteTokenId: null, ...o,
+});
+const flat = v => [candle(1, 1, 1, v), candle(2, 1, 1, v)];
+const pump = v => [candle(1, 1, 2, v), candle(2, 2, 4, v)];
+
+test('snapshot: headline share, winners and losers, unknown fees excluded, segments', () => {
+  const s = page.buildSolanaLpSnapshot([
+    { pool: pool('A'), candles: flat(1_000_000) },                         // wins: fees, no IL
+    { pool: pool('B', { dex: 'orca' }), candles: pump(100_000) },          // loses: IL -20%
+    { pool: pool('C', { feePct: null }), candles: flat(1_000_000) },       // excluded
+    { pool: pool('D', { reserveUsd: 0 }), candles: flat(1) },              // unusable
+  ], AT, { scanned: 4 });
+  assert.equal(s.status, 'ok');
+  assert.equal(s.scanned, 4);
+  assert.equal(s.measured, 3);
+  assert.equal(s.board.pools, 2);
+  assert.equal(s.board.excluded, 1);
+  near(s.board.beatHoldShare, 0.5);
+  assert.deepEqual(s.winners.map(r => r.address), ['A', 'B']);
+  assert.deepEqual(s.losers.map(r => r.address), ['B']);
+  assert.deepEqual(s.byDex.map(g => g.value).sort(), ['orca', 'raydium clmm']);
+  assert.equal(page.buildSolanaLpSnapshot([], AT).status, 'unavailable');
+});
+
+test('view: states the result with attribution and method; unavailable state shows no numbers', () => {
+  const ok = renderToStaticMarkup(React.createElement(View, { snapshot: page.buildSolanaLpSnapshot([
+    { pool: pool('A'), candles: flat(1_000_000) }, { pool: pool('B'), candles: pump(100_000) },
+  ], AT) }));
+  assert.match(ok, /data-testid="headline-share">50%</);
+  assert.match(ok, /<strong>1 of 2<\/strong>/);
+  assert.match(ok, /Data by/);
+  assert.match(ok, /Coingecko API/);
+  assert.match(ok, /full-range LP position/);
+  assert.match(ok, /geckoterminal\.com\/solana\/pools\/A/);
+  assert.doesNotMatch(ok, /NaN|undefined/);
+  const down = renderToStaticMarkup(React.createElement(View, { snapshot: { status: 'unavailable', generatedAt: AT.toISOString(), reason: 'no_key' } }));
+  assert.match(down, /temporarily unavailable/);
+  assert.doesNotMatch(down, /headline-share|NaN|undefined/);
+  assert.match(down, /Coingecko API/);
+});
+
+test('loader: no key -> unavailable without requests; with key -> scan, fee tiers from multi, candles per pool', async () => {
+  const saved = process.env.COINGECKO_API_KEY;
+  delete process.env.COINGECKO_API_KEY;
+  let calls = 0;
+  const none = async () => { calls++; return { ok: true, json: async () => ({}) }; };
+  assert.equal((await page.loadSolanaLpSnapshot(none, AT)).reason, 'no_key');
+  assert.equal(calls, 0);
+  process.env.COINGECKO_API_KEY = 'SYNTHETIC-KEY';
+  const res = (address, fee) => ({ attributes: { address, name: `SYN${address}`, reserve_in_usd: '500000', volume_usd: { h24: '1000' }, pool_fee_percentage: fee }, relationships: { dex: { data: { id: 'orca' } } } });
+  const urls = [];
+  const fetcher = async url => {
+    urls.push(url);
+    let body = {};
+    if (url.includes('/pools/megafilter')) body = { data: url.includes('page=1&') ? [res('A', null), res('B', null)] : [] };
+    else if (url.includes('/pools/multi/')) body = { data: [res('A', '0.3'), res('B', '0.3')] };
+    else if (url.includes('/ohlcv/day')) body = { data: { attributes: { ohlcv_list: [[200, 1, 1, 1, 1, 1000000], [100, 1, 1, 1, 1, 1000000]] } } };
+    return { ok: true, json: async () => body };
+  };
+  try {
+    const s = await page.loadSolanaLpSnapshot(fetcher, AT);
+    assert.equal(s.status, 'ok');
+    assert.equal(s.scanned, 2);
+    assert.equal(s.board.pools, 2);
+    assert.equal(s.winners[0].feePct, 0.3);
+    assert.equal(s.complete, true); // trailing empty pages mean the list ended, not a failure
+    assert.equal(urls.filter(u => u.includes('/ohlcv/day')).length, 2);
+    assert.ok(urls.every(u => !u.includes('SYNTHETIC-KEY')));
+  } finally {
+    if (saved === undefined) delete process.env.COINGECKO_API_KEY; else process.env.COINGECKO_API_KEY = saved;
+  }
+});

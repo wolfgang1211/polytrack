@@ -1,0 +1,130 @@
+/* /solana — "Did LPs beat holding?" scoreboard for Solana pools. Snapshot builder (pure) + loader (server only).
+   Nothing here invents numbers: a pool without a reported fee tier is excluded and counted, and when CoinGecko data is
+   unreachable the snapshot is "unavailable" rather than zeros. */
+import {
+  megafilter, poolsMulti, poolDailyCandles, coingeckoEnabled, type Fetcher, type SolanaPool,
+} from './coingeckoOnchain';
+import {
+  ageBucket, liquidityBucket, lpOutcome, scoreboard, scoreboardBy,
+  type Candle, type LpOutcome, type Scoreboard, type ScoredPool,
+} from './solanaLpMath';
+
+export const SOLANA_LP_WINDOW_DAYS = 7;
+export const SOLANA_LP_PAGES = 10;            // megafilter pages per scan, 20 pools each
+export const SOLANA_LP_MIN_RESERVE_USD = 10_000;
+export const SOLANA_LP_MIN_VOLUME_USD = 5_000;
+export const SOLANA_LP_TOP_N = 15;
+export const SOLANA_LP_CONCURRENCY = 8;
+
+export interface SolanaLpRow {
+  address: string;
+  name: string;
+  dex: string;
+  reserveUsd: number;
+  volume24hUsd: number;
+  feePct: number | null;
+  ageDays: number | null;
+  outcome: LpOutcome;
+}
+
+export interface SegmentRow { value: string; board: Scoreboard }
+
+export type SolanaLpSnapshot =
+  | { status: 'unavailable'; generatedAt: string; reason: 'no_key' | 'no_data' }
+  | {
+    status: 'ok';
+    generatedAt: string;
+    windowDays: number;
+    scanned: number;          // pools returned by the scan
+    measured: number;         // pools with usable price history
+    complete: boolean;        // false when part of the scan failed
+    board: Scoreboard;
+    winners: SolanaLpRow[];
+    losers: SolanaLpRow[];
+    byDex: SegmentRow[];
+    byAge: SegmentRow[];
+    bySize: SegmentRow[];
+  };
+
+export interface PoolInput { pool: SolanaPool; candles: Candle[] }
+
+const dexLabel = (id: string | null) => (id ? id.replace(/[-_]+/g, ' ') : 'unknown');
+
+/** Pure: pools + their daily candles -> page snapshot. */
+export function buildSolanaLpSnapshot(
+  inputs: PoolInput[], generatedAt: Date, opts: { scanned?: number; complete?: boolean; windowDays?: number } = {},
+): SolanaLpSnapshot {
+  const at = generatedAt.toISOString();
+  const now = generatedAt.getTime();
+  const windowDays = opts.windowDays ?? SOLANA_LP_WINDOW_DAYS;
+  const rows: SolanaLpRow[] = [];
+  const scored: ScoredPool[] = [];
+  for (const { pool, candles } of inputs) {
+    const outcome = lpOutcome(candles.slice(-windowDays), pool.feePct, pool.reserveUsd);
+    if (!outcome) continue;
+    const dex = dexLabel(pool.dex);
+    rows.push({
+      address: pool.address, name: pool.name, dex, reserveUsd: pool.reserveUsd, volume24hUsd: pool.volume24hUsd, feePct: pool.feePct,
+      ageDays: pool.createdAtMs && pool.createdAtMs <= now ? (now - pool.createdAtMs) / 86_400_000 : null, outcome,
+    });
+    scored.push({ key: pool.address, outcome, segment: { dex, age: ageBucket(pool.createdAtMs, now), size: liquidityBucket(pool.reserveUsd) } });
+  }
+  if (rows.length === 0) return { status: 'unavailable', generatedAt: at, reason: 'no_data' };
+  const known = rows.filter(r => r.outcome.net != null).sort((a, b) => (b.outcome.net as number) - (a.outcome.net as number) || a.address.localeCompare(b.address));
+  return {
+    status: 'ok', generatedAt: at, windowDays,
+    scanned: opts.scanned ?? inputs.length, measured: rows.length, complete: opts.complete ?? true,
+    board: scoreboard(scored),
+    winners: known.slice(0, SOLANA_LP_TOP_N),
+    losers: known.slice(-SOLANA_LP_TOP_N).reverse().filter(r => (r.outcome.net as number) < 0),
+    byDex: scoreboardBy(scored, 'dex').slice(0, 8),
+    byAge: scoreboardBy(scored, 'age'),
+    bySize: scoreboardBy(scored, 'size'),
+  };
+}
+
+async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out = new Array<R>(items.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (next < items.length) { const i = next++; out[i] = await fn(items[i]); }
+  }));
+  return out;
+}
+
+/** Server only: scan the most-traded Solana pools, attach fee tiers and daily candles, build the snapshot. */
+export async function loadSolanaLpSnapshot(fetcher: Fetcher = fetch, generatedAt = new Date()): Promise<SolanaLpSnapshot> {
+  if (!coingeckoEnabled()) return { status: 'unavailable', generatedAt: generatedAt.toISOString(), reason: 'no_key' };
+  const started = Date.now();
+  const pages = await mapLimit(Array.from({ length: SOLANA_LP_PAGES }, (_, i) => i + 1), 4, page =>
+    megafilter({ page, sort: 'h24_volume_usd_desc', reserveMinUsd: SOLANA_LP_MIN_RESERVE_USD, volume24hMinUsd: SOLANA_LP_MIN_VOLUME_USD }, fetcher));
+  const seen = new Map<string, SolanaPool>();
+  for (const p of pages.flat()) if (!seen.has(p.address)) seen.set(p.address, p);
+  // An empty page after the list has ended is normal; an empty page followed by a filled one is a failed request.
+  const lastFilled = pages.reduce((last, p, i) => (p.length > 0 ? i : last), -1);
+  const emptyPages = pages.slice(0, lastFilled + 1).filter(p => p.length === 0).length;
+  // megafilter rows do not document a fee field; the multi endpoint does, so it is the source for fee tiers.
+  const detailed = await poolsMulti([...seen.keys()], fetcher);
+  for (const d of detailed) { const base = seen.get(d.address); if (base) seen.set(d.address, { ...base, ...d, dex: d.dex ?? base.dex }); }
+  const pools = [...seen.values()];
+  const inputs = await mapLimit(pools, SOLANA_LP_CONCURRENCY, async pool => ({ pool, candles: await poolDailyCandles(pool.address, SOLANA_LP_WINDOW_DAYS, fetcher) }));
+  const withHistory = inputs.filter(i => i.candles.length > 0);
+  console.info('[solana-lp] snapshot', { pools: pools.length, emptyPages, withHistory: withHistory.length, feeKnown: pools.filter(p => p.feePct != null).length, ms: Date.now() - started });
+  return buildSolanaLpSnapshot(withHistory, generatedAt, { scanned: pools.length, complete: emptyPages === 0 && withHistory.length === inputs.length });
+}
+
+/* ---------- formatting (shared by the view and tests) ---------- */
+export const formatUsdCompact = (n: number): string =>
+  n >= 1e9 ? `$${(n / 1e9).toFixed(2)}B` : n >= 1e6 ? `$${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `$${(n / 1e3).toFixed(1)}K` : `$${n.toFixed(0)}`;
+export const formatPctSigned = (f: number | null, digits = 2): string =>
+  f == null ? '—' : `${f > 0 ? '+' : f < 0 ? '−' : ''}${Math.abs(f * 100).toFixed(digits)}%`;
+export const formatShare = (f: number | null): string => (f == null ? '—' : `${Math.round(f * 100)}%`);
+export const formatUtcMinute = (iso: string): string => `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`;
+export const poolUrl = (address: string): string => `https://www.geckoterminal.com/solana/pools/${encodeURIComponent(address)}`;
+
+export const FLAG_LABEL: Record<string, string> = {
+  fee_unknown: 'fee tier not reported',
+  thin_liquidity: 'thin liquidity',
+  turnover_spike: 'volume spike',
+  short_history: 'short history',
+};
