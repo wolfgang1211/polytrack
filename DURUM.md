@@ -1,9 +1,14 @@
 # AlphaBoard Analytics | DURUM
 
-- Güncelleme: 2026-12-05T16:25+03:00
+- Güncelleme: 2026-12-08T20:45+03:00
 - Proje klasörü: `C:/Users/wolfgang/polytrack`
 - Son oturum: Cowork (Claude Opus 5.5), Hermes'ten devir. Yusuf bu turda commit, `cowork/kalshi` branch'ine push ve Vercel preview deploy'una açıkça izin verdi; production, main'e merge ve dosya silme hâlâ onaya bağlı.
-- Çalışma sırası: **ONAY BEKLİYOR** (açık iş yok).
+- Çalışma sırası: **ONAY BEKLİYOR** — `cowork/contact-email` `a9e2c68` production onayı bekliyor.
+
+## İletişim e-postası (2026-12-08, branch `cowork/contact-email`, commit `a9e2c68`)
+- contact@alphaboard.xyz eklendi: footer (X ikonunun yanında), About "Contact" bölümü, Privacy (silme talebi + 11. Contact), Terms (15. Contact), Organization schema (email + contactPoint), llms.txt.
+- Kapılar: node --test 529/529, tsc 0, eslint 0 hata / 24 uyarı. Preview dpl_56vSnZZ4p8b1XMwLNSw7cXQtaz38 READY; yerleşik tarayıcıda About + footer'da mailto linkleri, Privacy/Terms/llms.txt ve schema'da adres doğrulandı.
+- Sonraki küçük adım: Yusuf onayıyla production.
 
 ## Yayın: genel test düzeltmeleri (2026-12-05, Yusuf onayıyla)
 - main `5e2ffd1` (ff merge), production dpl_DW65Y1Tf9meKYKFEipbhbfRoPTEE READY. Merge öncesi node --test 528/528, tsc exit 0.
