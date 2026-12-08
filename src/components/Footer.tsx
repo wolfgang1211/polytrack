@@ -38,8 +38,8 @@ export default function Footer() {
               </div>
             </Link>
             <p className="mt-4 max-w-xs text-xs leading-relaxed text-ink/65">
-              Real-time analytics and leaderboard for Polymarket. Track top traders,
-              monitor wallets and discover alpha, all in one place.
+              Prediction market and LP analytics for Polymarket and Kalshi. Compare
+              liquidity reward pools, read order book depth and track top traders.
             </p>
             <div className="mt-5">
               <a
@@ -104,7 +104,7 @@ export default function Footer() {
             &copy; {year} AlphaBoard. All rights reserved.
           </p>
           <p className="text-[10px] text-ink/55 sm:text-right max-w-sm">
-            Independent analytics tool. Not affiliated with Polymarket. Not financial advice.{' '}
+            Independent analytics tool. Not affiliated with Polymarket or Kalshi. Not financial advice.{' '}
             <Link href="/disclaimer" className="underline underline-offset-2 hover:text-ink/60 transition-colors">
               Disclaimer
             </Link>

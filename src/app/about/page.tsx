@@ -3,16 +3,16 @@ import Logo from '@/components/Logo';
 
 export const metadata: Metadata = {
   title: 'About',
-  description: 'Learn about AlphaBoard, the real-time analytics platform for Polymarket prediction markets.',
+  description: 'Learn about AlphaBoard, the prediction market and LP analytics platform for Polymarket and Kalshi.',
   alternates: { canonical: '/about' },
   openGraph: {
     title: 'About | AlphaBoard',
-    description: 'Learn about AlphaBoard, the real-time analytics platform for Polymarket prediction markets.',
+    description: 'Learn about AlphaBoard, the prediction market and LP analytics platform for Polymarket and Kalshi.',
     url: '/about',
   },
   twitter: {
     title: 'About | AlphaBoard',
-    description: 'Learn about AlphaBoard, the real-time analytics platform for Polymarket prediction markets.',
+    description: 'Learn about AlphaBoard, the prediction market and LP analytics platform for Polymarket and Kalshi.',
   },
 };
 
@@ -24,23 +24,22 @@ export default function AboutPage() {
         <Logo size={48} />
         <div>
           <h1 className="text-3xl font-bold text-ink">About AlphaBoard</h1>
-          <p className="text-sm text-ink/50 font-medium">Real-time alpha from the best</p>
+          <p className="text-sm text-ink/50 font-medium">Prediction market &amp; LP analytics</p>
         </div>
       </div>
-      <p className="text-xs text-ink/30 mb-10">Independent Polymarket Analytics Platform</p>
+      <p className="text-xs text-ink/30 mb-10">Independent prediction market and LP analytics platform</p>
 
       <div className="prose-custom space-y-8">
         <section>
           <h2>What is AlphaBoard?</h2>
           <p>
-            AlphaBoard is an independent analytics platform built for the Polymarket ecosystem. We track,
-            rank, and analyze the most profitable prediction market traders in real time, giving you
-            the tools to discover where smart money flows.
+            AlphaBoard is an independent analytics platform for prediction markets and the liquidity
+            providers who make them. We compare liquidity reward pools across Polymarket and Kalshi, show
+            live order book depth, and track the traders and wallets behind the volume.
           </p>
           <p>
-            Whether you&apos;re a seasoned trader looking for an edge, a liquidity provider searching for
-            the best opportunities, or just curious about prediction markets, AlphaBoard provides the data
-            and insights you need.
+            Whether you&apos;re a liquidity provider choosing where to quote, a trader looking for an edge,
+            or just curious about prediction markets, AlphaBoard provides the data and insights you need.
           </p>
         </section>
 
@@ -48,10 +47,10 @@ export default function AboutPage() {
           <h2>What We Offer</h2>
           <div className="grid gap-4 sm:grid-cols-2 not-prose">
             {[
-              { icon: '🏆', title: 'Trader Leaderboard', desc: 'Top traders ranked by P&L, volume and our proprietary Smart Score.' },
-              { icon: '📊', title: 'Markets Explorer', desc: 'Browse hundreds of active markets with real-time prices, volume and liquidity data.' },
-              { icon: '⚡', title: 'Live Activity Feed', desc: 'Watch trades happen in real time with dynamic treemap visualization.' },
-              { icon: '💧', title: 'Liquidity Hub', desc: 'Discover LP opportunities, analyze spreads and simulate maker rewards.' },
+              { icon: '💧', title: 'Liquidity Hub', desc: 'Polymarket and Kalshi reward pools side by side: LP opportunities, depth, spreads and a maker reward simulator.' },
+              { icon: '📊', title: 'Markets Explorer', desc: 'Browse active Polymarket and Kalshi markets with real-time prices, volume and liquidity data.' },
+              { icon: '🏆', title: 'Trader Leaderboard', desc: 'Top Polymarket traders ranked by P&L, volume and our proprietary Smart Score.' },
+              { icon: '⚡', title: 'Live Activity Feed', desc: 'Watch Polymarket trades happen in real time with dynamic treemap visualization.' },
               { icon: '🔍', title: 'Wallet Checker', desc: 'Analyze any Ethereum wallet: P&L, win rate, trade history and more.' },
               { icon: '🔔', title: 'Smart Alerts', desc: 'Get Telegram notifications for whale trades, market moves and LP opportunities.' },
             ].map(({ icon, title, desc }) => (
@@ -78,8 +77,8 @@ export default function AboutPage() {
             discovery. Our mission is to make this ecosystem more transparent, accessible, and data-driven.
           </p>
           <p>
-            We believe that by surfacing who the best traders are and what they&apos;re doing, we help level
-            the playing field for everyone.
+            We believe that showing where liquidity is paid, how deep each book is, and who the best traders
+            are helps level the playing field for everyone.
           </p>
         </section>
 
@@ -90,7 +89,7 @@ export default function AboutPage() {
           </p>
           <ul>
             <li><strong>Next.js 16</strong> with Turbopack for lightning-fast page loads</li>
-            <li><strong>Real-time data</strong> from Polymarket CLOB API and on-chain sources</li>
+            <li><strong>Real-time data</strong> from the public Polymarket and Kalshi APIs and on-chain sources</li>
             <li><strong>Edge-optimized</strong> deployment on Vercel&apos;s global CDN</li>
             <li><strong>Proprietary algorithms</strong> for Smart Score, LP scoring, and trend detection</li>
           </ul>
@@ -100,7 +99,7 @@ export default function AboutPage() {
           <h2>Important Notice</h2>
           <p>
             AlphaBoard is an <strong>independent project</strong> and is not affiliated with, endorsed by,
-            or officially connected to Polymarket. We are an analytics and data visualization tool only;
+            or officially connected to Polymarket or Kalshi. We are an analytics and data visualization tool only;
             we do not facilitate trading, custody funds, or provide financial advice.
           </p>
           <p>

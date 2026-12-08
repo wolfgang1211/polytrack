@@ -2,9 +2,9 @@ import type { MetadataRoute } from 'next';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'AlphaBoard: Polymarket Analytics',
+    name: 'AlphaBoard: Prediction Market & LP Analytics',
     short_name: 'AlphaBoard',
-    description: 'Track top Polymarket traders, monitor wallet performance and discover alpha in real time.',
+    description: 'Prediction market and LP analytics for Polymarket and Kalshi: reward pools, order book depth, leaderboards and wallets.',
     start_url: '/',
     display: 'standalone',
     background_color: '#111111',

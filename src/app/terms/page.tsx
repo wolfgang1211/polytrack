@@ -19,7 +19,7 @@ export default function TermsPage() {
   return (
     <article className="mx-auto max-w-3xl py-8">
       <h1 className="text-3xl font-bold text-ink mb-2">Terms of Service</h1>
-      <p className="text-xs text-ink/30 mb-10">Last updated: June 1, 2026</p>
+      <p className="text-xs text-ink/30 mb-10">Last updated: December 8, 2026</p>
 
       <div className="prose-custom space-y-8">
         <section>

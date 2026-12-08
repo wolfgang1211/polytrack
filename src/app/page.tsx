@@ -32,7 +32,7 @@ export default function DashboardPage() {
         <div className="flex items-center gap-3 mb-5 sm:mb-8">
           <span className="font-mono text-[10px] font-medium tracking-widest" style={{ color: 'var(--text-muted)' }}>[01]</span>
           <div className="h-px w-8" style={{ background: 'var(--accent-border)' }} />
-          <span className="font-mono text-[10px] uppercase tracking-[0.15em]" style={{ color: 'var(--text-secondary)' }}>Polymarket Intelligence</span>
+          <span className="font-mono text-[10px] uppercase tracking-[0.15em]" style={{ color: 'var(--text-secondary)' }}>Prediction Market &amp; LP Analytics</span>
         </div>
 
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6 sm:gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(280px,340px)] lg:items-start">
@@ -46,7 +46,7 @@ export default function DashboardPage() {
               <span className="italic">Without the noise.</span>
             </h1>
             <p className="mt-5 max-w-md text-sm font-normal leading-relaxed sm:text-base" style={{ color: 'var(--text-secondary)' }}>
-              Discover and analyze notable Polymarket traders and market activity in real time.
+              Compare liquidity rewards across Polymarket and Kalshi, read order book depth, and follow notable traders in real time.
             </p>
             <div className="mt-6 flex w-full max-w-sm flex-col gap-3 sm:flex-row lg:justify-start">
               <Link

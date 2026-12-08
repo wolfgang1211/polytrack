@@ -2,16 +2,16 @@ import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
   title: 'FAQ',
-  description: 'Frequently asked questions about AlphaBoard: Polymarket analytics, Smart Scores, liquidity and more.',
+  description: 'Frequently asked questions about AlphaBoard: prediction market and LP analytics, LP scores, liquidity rewards, Smart Scores and more.',
   alternates: { canonical: '/faq' },
   openGraph: {
     title: 'FAQ | AlphaBoard',
-    description: 'Frequently asked questions about AlphaBoard: Polymarket analytics, Smart Scores, liquidity and more.',
+    description: 'Frequently asked questions about AlphaBoard: prediction market and LP analytics, LP scores, liquidity rewards, Smart Scores and more.',
     url: '/faq',
   },
   twitter: {
     title: 'FAQ | AlphaBoard',
-    description: 'Frequently asked questions about AlphaBoard: Polymarket analytics, Smart Scores, liquidity and more.',
+    description: 'Frequently asked questions about AlphaBoard: prediction market and LP analytics, LP scores, liquidity rewards, Smart Scores and more.',
   },
 };
 
@@ -29,19 +29,19 @@ const QA: Record<string, QAItem[]> = {
   general: [
     {
       q: 'What is AlphaBoard?',
-      a: 'AlphaBoard is an independent analytics platform for Polymarket prediction markets. We track top traders, analyze market data, and provide tools for liquidity providers, all in real time.',
+      a: 'AlphaBoard is an independent prediction market and LP analytics platform. It compares liquidity reward pools across Polymarket and Kalshi, shows order book depth, tracks top Polymarket traders and wallets, and provides tools for liquidity providers, all in real time.',
     },
     {
       q: 'Is AlphaBoard free to use?',
       a: 'Yes! All core features including the trader leaderboard, markets explorer, activity feed, and wallet checker are completely free.',
     },
     {
-      q: 'Is AlphaBoard affiliated with Polymarket?',
-      a: 'No. AlphaBoard is an independent third-party analytics tool. We are not affiliated with, endorsed by, or officially connected to Polymarket. All data is sourced from public APIs and on-chain data.',
+      q: 'Is AlphaBoard affiliated with Polymarket or Kalshi?',
+      a: 'No. AlphaBoard is an independent third-party analytics tool. We are not affiliated with, endorsed by, or officially connected to Polymarket or Kalshi. All data is sourced from public APIs and on-chain data.',
     },
     {
       q: 'Where does the data come from?',
-      a: 'Our data comes from Polymarket\'s public CLOB API, on-chain data from the Polygon network, and our own scraping pipelines. We do not have access to private order books or insider data.',
+      a: 'Our data comes from Polymarket\'s public CLOB API, Kalshi\'s public trade API, on-chain data from the Polygon network, and our own scraping pipelines. We do not have access to private order books or insider data.',
     },
     {
       q: 'Do I need an account?',

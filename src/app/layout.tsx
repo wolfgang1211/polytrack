@@ -20,10 +20,10 @@ const SITE_URL = 'https://www.alphaboard.xyz';
 
 export const metadata: Metadata = {
   title: {
-    default: 'AlphaBoard: Polymarket Leaderboard & Wallet Tracker',
+    default: 'AlphaBoard: Prediction Market & LP Analytics',
     template: '%s | AlphaBoard',
   },
-  description: 'Track top Polymarket traders, monitor wallet performance, analyze market liquidity and discover alpha in real time.',
+  description: 'Prediction market and LP analytics for Polymarket and Kalshi: liquidity reward pools, order book depth, a maker reward simulator, trader leaderboards and wallet tracking.',
   metadataBase: new URL(SITE_URL),
   alternates: {
     canonical: '/',
@@ -33,14 +33,14 @@ export const metadata: Metadata = {
     locale: 'en_US',
     url: SITE_URL,
     siteName: 'AlphaBoard',
-    title: 'AlphaBoard: Polymarket Leaderboard & Wallet Tracker',
-    description: 'Track top Polymarket traders, monitor wallet performance, analyze market liquidity and discover alpha in real time.',
+    title: 'AlphaBoard: Prediction Market & LP Analytics',
+    description: 'Prediction market and LP analytics for Polymarket and Kalshi: liquidity reward pools, order book depth, a maker reward simulator, trader leaderboards and wallet tracking.',
     images: [
       {
         url: '/opengraph-image.png',
         width: 1200,
         height: 630,
-        alt: 'AlphaBoard: Real-time alpha from the best Polymarket traders',
+        alt: 'AlphaBoard: prediction market and LP analytics for Polymarket and Kalshi',
       },
     ],
   },
@@ -48,8 +48,8 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     site: '@alphaboardxyz',
     creator: '@alphaboardxyz',
-    title: 'AlphaBoard: Polymarket Leaderboard & Wallet Tracker',
-    description: 'Track top Polymarket traders, monitor wallet performance, analyze market liquidity and discover alpha in real time.',
+    title: 'AlphaBoard: Prediction Market & LP Analytics',
+    description: 'Prediction market and LP analytics for Polymarket and Kalshi: liquidity reward pools, order book depth, a maker reward simulator, trader leaderboards and wallet tracking.',
     images: ['/opengraph-image.png'],
   },
   robots: {
