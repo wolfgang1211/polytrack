@@ -1,9 +1,13 @@
 # AlphaBoard Analytics | DURUM
 
-- Güncelleme: 2026-12-08T21:05+03:00
+- Güncelleme: 2026-12-08T22:10+03:00
 - Proje klasörü: `C:/Users/wolfgang/polytrack`
 - Son oturum: Cowork (Claude Opus 5.5), Hermes'ten devir. Yusuf bu turda commit, `cowork/kalshi` branch'ine push ve Vercel preview deploy'una açıkça izin verdi; production, main'e merge ve dosya silme hâlâ onaya bağlı.
-- Çalışma sırası: **ONAY BEKLİYOR** — `cowork/contact-email` `361dd7b` (iletişim e-postası + yeni konumlandırma) production onayı bekliyor.
+- Çalışma sırası: **ONAY BEKLİYOR** (açık iş yok).
+
+## Yayın: iletişim e-postası + yeni konumlandırma (2026-12-08, Yusuf onayıyla)
+- main `d9d25b9` (ff merge), production dpl_BA5TZ1GqjFdGdzbc9gtTbctfC4H7 READY. Merge öncesi node --test 529/529, tsc 0. Canlıda ana sayfa başlığı "AlphaBoard: Prediction Market & LP Analytics", About'ta 2 mailto linki doğrulandı.
+- Sonraki küçük adım: araç listesi başvuruları (metin onayı bekleniyor); 10 Aralık'ta Kalshi Backtest ve Vacancy Radar.
 
 ## Yeni konumlandırma: prediction market & LP analytics (2026-12-08, commit `361dd7b`)
 - Yusuf'un isteği: "Polymarket tool" yerine "prediction market ve LP analytics platform". Değişen: site başlığı/açıklaması, OG/Twitter, manifest, Organization/WebSite schema, footer metni ve feragat (Polymarket or Kalshi), ana sayfa hero, About, FAQ, blog açıklamaları, Liquidity meta, llms.txt, OG görseli alt yazısı.
