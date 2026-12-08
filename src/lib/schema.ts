@@ -6,6 +6,8 @@ export const organizationJsonLd = {
   name: 'AlphaBoard',
   url: SITE_URL,
   description: 'Polymarket analytics platform tracking top traders, liquidity and smart money.',
+  email: 'contact@alphaboard.xyz',
+  contactPoint: { '@type': 'ContactPoint', email: 'contact@alphaboard.xyz', contactType: 'customer support' },
   sameAs: ['https://t.me/alphaboard', 'https://www.alphaboard.xyz'],
 };
 

@@ -158,6 +158,13 @@ export default function TermsPage() {
             in which AlphaBoard operates, without regard to conflict of law provisions.
           </p>
         </section>
+
+        <section>
+          <h2>15. Contact</h2>
+          <p>
+            Questions about these Terms: <a href="mailto:contact@alphaboard.xyz" className="underline text-ink/60 hover:text-ink">contact@alphaboard.xyz</a>.
+          </p>
+        </section>
       </div>
     </article>
   );

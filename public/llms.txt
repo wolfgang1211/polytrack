@@ -28,3 +28,7 @@ Data is fetched from public Polymarket and Kalshi APIs. Pages show when their da
 - [About](https://www.alphaboard.xyz/about)
 - [API docs](https://www.alphaboard.xyz/api-docs)
 - [Disclaimer](https://www.alphaboard.xyz/disclaimer)
+
+## Contact
+
+- Email: contact@alphaboard.xyz

@@ -79,7 +79,7 @@ export default function PrivacyPage() {
           <h2>5. Data Retention</h2>
           <p>
             We retain your account data for as long as your account is active. You can request deletion of your
-            account and associated data at any time by contacting us.
+            account and associated data at any time by emailing <a href="mailto:contact@alphaboard.xyz" className="underline text-ink/60 hover:text-ink">contact@alphaboard.xyz</a>.
           </p>
         </section>
 
@@ -124,6 +124,13 @@ export default function PrivacyPage() {
           <p>
             We may update this Privacy Policy from time to time. We will notify you of any changes by
             posting the new policy on this page and updating the &ldquo;Last updated&rdquo; date.
+          </p>
+        </section>
+
+        <section>
+          <h2>11. Contact</h2>
+          <p>
+            For privacy questions or data requests, email <a href="mailto:contact@alphaboard.xyz" className="underline text-ink/60 hover:text-ink">contact@alphaboard.xyz</a>.
           </p>
         </section>
       </div>

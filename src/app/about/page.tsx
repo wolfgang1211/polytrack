@@ -110,6 +110,13 @@ export default function AboutPage() {
             <a href="/privacy" className="underline text-ink/60 hover:text-ink">Privacy Policy</a>.
           </p>
         </section>
+
+        <section>
+          <h2>Contact</h2>
+          <p>
+            Questions, data corrections, partnerships or listing requests: <a href="mailto:contact@alphaboard.xyz" className="underline text-ink/60 hover:text-ink">contact@alphaboard.xyz</a>.
+          </p>
+        </section>
       </div>
     </article>
   );
