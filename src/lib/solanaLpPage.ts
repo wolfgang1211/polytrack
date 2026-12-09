@@ -2,7 +2,7 @@
    Nothing here invents numbers: a pool without a reported fee tier is excluded and counted, and when CoinGecko data is
    unreachable the snapshot is "unavailable" rather than zeros. */
 import {
-  megafilter, topPools, poolsMulti, poolDailyCandles, coingeckoPlan, type Fetcher, type SolanaPool,
+  megafilter, topPools, poolsMulti, poolDailyCandles, coingeckoPlan, multiDebug, type Fetcher, type SolanaPool,
 } from './coingeckoOnchain';
 import { kvEnabled, kvGet, kvSetBody } from './kv';
 import {
@@ -122,6 +122,7 @@ export async function loadSolanaLpSnapshot(fetcher: Fetcher = fetch, generatedAt
   const pools = [...seen.values()];
   const inputs = await mapLimit(pools, SOLANA_LP_CONCURRENCY, async pool => ({ pool, candles: await poolDailyCandles(pool.address, SOLANA_LP_WINDOW_DAYS, fetcher) }));
   const withHistory = inputs.filter(i => i.candles.length > 0);
+  console.info('[solana-lp] debug', JSON.stringify({ multiRows: detailed.length, multiDebug, names: pools.slice(0, 8).map(p => `${p.name} | ${p.dex} | ${p.feePct}`) }));
   console.info('[solana-lp] snapshot', { plan, pools: pools.length, emptyPages, withHistory: withHistory.length, feeKnown: pools.filter(p => p.feePct != null).length, ms: Date.now() - started });
   return buildSolanaLpSnapshot(withHistory, generatedAt, { scanned: pools.length, complete: emptyPages === 0 && withHistory.length === inputs.length });
 }
