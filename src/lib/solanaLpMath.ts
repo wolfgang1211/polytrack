@@ -13,6 +13,7 @@ export interface LpOutcome {
   net: number | null;       // feeYield + il: LP result relative to holding (fraction)
   beatHold: boolean | null; // net > 0
   turnover: number;         // window volume / liquidity
+  breakEvenFeePct: number | null; // fee tier at which fees exactly offset impermanent loss; null without volume
   flags: LpFlag[];
 }
 
@@ -44,7 +45,14 @@ export function lpOutcome(candles: Candle[], feePct: number | null, reserveUsd: 
   if (reserveUsd < THIN_LIQUIDITY_USD) flags.push('thin_liquidity');
   if (turnover / cs.length > TURNOVER_SPIKE_PER_DAY) flags.push('turnover_spike');
   if (cs.length < MIN_CANDLES) flags.push('short_history');
-  return { days: cs.length, priceRatio, il, feeYield, net, beatHold: net == null ? null : net > 0, turnover, flags };
+  return { days: cs.length, priceRatio, il, feeYield, net, beatHold: net == null ? null : net > 0, turnover, breakEvenFeePct: turnover > 0 ? (-il / turnover) * 100 : null, flags };
+}
+
+/** The same outcome re-priced at an assumed fee tier (percent). Used when the data source reports no fee tier. */
+export function atFee(o: LpOutcome, feePct: number): LpOutcome {
+  const feeYield = o.turnover * (feePct / 100);
+  const net = feeYield + o.il;
+  return { ...o, feeYield, net, beatHold: net > 0, flags: o.flags.filter(f => f !== 'fee_unknown') };
 }
 
 export interface ScoredPool { key: string; outcome: LpOutcome; segment?: Record<string, string> }

@@ -153,9 +153,6 @@ export async function topPools(page: number, fetcher: Fetcher = fetch): Promise<
   return Array.isArray(body.data) ? body.data.map(parsePool).filter((p): p is SolanaPool => p !== null) : [];
 }
 
-/** Diagnostics for the first multi response of the latest scan (field names only, no secrets). */
-export let multiDebug: Record<string, unknown> | null = null;
-
 /** Pool data for several addresses per call (50 on paid plans, 30 on Demo); this is where pool_fee_percentage comes from. */
 export async function poolsMulti(addresses: string[], fetcher: Fetcher = fetch): Promise<SolanaPool[]> {
   const out: SolanaPool[] = [];
@@ -163,13 +160,7 @@ export async function poolsMulti(addresses: string[], fetcher: Fetcher = fetch):
   for (let i = 0; i < addresses.length; i += max) {
     const chunk = addresses.slice(i, i + max);
     const body = obj(await get(`/networks/${NETWORK}/pools/multi/${chunk.join(',')}?include=dex`, fetcher));
-    if (Array.isArray(body.data)) {
-      if (i === 0 && body.data[0]) {
-        const a = obj(obj(body.data[0]).attributes);
-        multiDebug = { keys: Object.keys(a), fee: a.pool_fee_percentage ?? null, name: a.name ?? null, poolName: a.pool_name ?? null, rows: body.data.length };
-      }
-      for (const r of body.data) { const p = parsePool(r); if (p) out.push(p); }
-    } else if (i === 0) multiDebug = { rows: -1, bodyKeys: Object.keys(body) };
+    if (Array.isArray(body.data)) for (const r of body.data) { const p = parsePool(r); if (p) out.push(p); }
   }
   return out;
 }

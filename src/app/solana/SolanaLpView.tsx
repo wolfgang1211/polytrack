@@ -1,5 +1,5 @@
 import {
-  FLAG_LABEL, formatPctSigned, formatShare, formatUsdCompact, formatUtcMinute, poolUrl,
+  FLAG_LABEL, formatFeeTier, formatPctSigned, formatShare, formatTurnover, formatUsdCompact, formatUtcMinute, poolUrl,
   type SegmentRow, type SolanaLpRow, type SolanaLpSnapshot,
 } from '@/lib/solanaLpPage';
 
@@ -17,7 +17,7 @@ function Attribution() {
   );
 }
 
-function PoolTable({ rows, caption }: { rows: SolanaLpRow[]; caption: string }) {
+function PoolTable({ rows, caption, refFee }: { rows: SolanaLpRow[]; caption: string; refFee: string }) {
   return (
     <div className="overflow-x-auto rounded-xl" style={border}>
       <table className="w-full min-w-[720px] text-left text-sm">
@@ -27,10 +27,10 @@ function PoolTable({ rows, caption }: { rows: SolanaLpRow[]; caption: string }) 
             <th scope="col" className="px-3 py-2 font-medium">Pool</th>
             <th scope="col" className="px-3 py-2 font-medium">DEX</th>
             <th scope="col" className="px-3 py-2 text-right font-medium">Liquidity</th>
-            <th scope="col" className="px-3 py-2 text-right font-medium">Fee tier</th>
-            <th scope="col" className="px-3 py-2 text-right font-medium">Fees earned</th>
+            <th scope="col" className="px-3 py-2 text-right font-medium">Volume / liquidity</th>
             <th scope="col" className="px-3 py-2 text-right font-medium">Impermanent loss</th>
-            <th scope="col" className="px-3 py-2 text-right font-medium">LP vs hold</th>
+            <th scope="col" className="px-3 py-2 text-right font-medium">Break-even fee</th>
+            <th scope="col" className="px-3 py-2 text-right font-medium">LP vs hold at {refFee}</th>
           </tr>
         </thead>
         <tbody>
@@ -44,9 +44,9 @@ function PoolTable({ rows, caption }: { rows: SolanaLpRow[]; caption: string }) 
               </td>
               <td className="px-3 py-2 capitalize text-ink/80">{r.dex}</td>
               <td className="px-3 py-2 text-right text-ink/80">{formatUsdCompact(r.reserveUsd)}</td>
-              <td className="px-3 py-2 text-right text-ink/80">{r.feePct == null ? '—' : `${r.feePct}%`}</td>
-              <td className="px-3 py-2 text-right text-ink/80">{formatPctSigned(r.outcome.feeYield)}</td>
+              <td className="px-3 py-2 text-right text-ink/80">{formatTurnover(r.outcome.turnover)}</td>
               <td className="px-3 py-2 text-right text-ink/80">{formatPctSigned(r.outcome.il)}</td>
+              <td className="px-3 py-2 text-right font-semibold text-ink">{formatFeeTier(r.outcome.breakEvenFeePct)}</td>
               <td className="px-3 py-2 text-right font-semibold" style={{ color: netColor(r.outcome.net) }}>{formatPctSigned(r.outcome.net)}</td>
             </tr>
           ))}
@@ -86,33 +86,29 @@ function SegmentTable({ title, rows }: { title: string; rows: SegmentRow[] }) {
 
 export default function SolanaLpView({ snapshot }: { snapshot: SolanaLpSnapshot }) {
   const ok = snapshot.status === 'ok' ? snapshot : null;
+  const refFee = formatFeeTier(ok?.referenceFeePct ?? 0.25);
   return (
     <article className="mx-auto max-w-5xl">
       <header className="mb-8">
         <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-ink/55">Solana LP Scoreboard</p>
         <h1 className="mt-2 text-3xl font-bold text-ink sm:text-4xl">Did providing liquidity on Solana beat just holding?</h1>
-        {ok && ok.board.beatHoldShare != null ? (
+        {ok ? (
           <>
             <p className="mt-6 text-6xl font-black text-ink sm:text-7xl" data-testid="headline-share">{formatShare(ok.board.beatHoldShare)}</p>
             <p className="mt-3 text-base leading-relaxed text-ink/80">
-              Over the last {ok.windowDays} days, a passive LP position earned more than holding the same tokens in{' '}
-              <strong>{ok.board.beatHold} of {ok.board.pools}</strong> actively traded Solana pools. The median pool returned{' '}
-              <strong style={{ color: netColor(ok.board.medianNet) }}>{formatPctSigned(ok.board.medianNet)}</strong> against holding:{' '}
-              {formatPctSigned(ok.board.medianFeeYield)} in fees, {formatPctSigned(ok.board.medianIl)} from impermanent loss.
+              Over the last {ok.windowDays} days, a passive LP position charging a {refFee} fee would have beaten holding the same tokens in{' '}
+              <strong>{ok.board.beatHold} of {ok.board.pools}</strong> actively traded Solana pools. The median pool needed a{' '}
+              <strong>{formatFeeTier(ok.medianBreakEvenFeePct)}</strong> fee just to break even against impermanent loss.
             </p>
           </>
-        ) : ok ? (
-          <p className="mt-4 text-base leading-relaxed text-ink/80">
-            {ok.measured} pools were scanned, but none reported a fee tier, so no result can be stated without guessing.
-          </p>
         ) : (
           <p className="mt-4 text-base leading-relaxed text-ink/80">
-            Solana pool data is temporarily unavailable. This page refreshes about every hour; please check back shortly.
+            Solana pool data is temporarily unavailable. This page refreshes several times a day; please check back shortly.
           </p>
         )}
         <p className="mt-3 text-xs text-ink/55">
           Last updated: <time dateTime={snapshot.generatedAt}>{formatUtcMinute(snapshot.generatedAt)}</time>
-          {ok && <> · {ok.scanned} pools scanned, {ok.board.pools} measured, {ok.board.excluded} excluded (fee tier not reported)</>}
+          {ok && <> · {ok.scanned} pools scanned, {ok.measured} measured, {ok.excluded} excluded (abnormal or no volume)</>}
         </p>
         {ok && !ok.complete && (
           <p role="status" className="mt-3 rounded-lg px-3 py-2 text-xs" style={{ border: '1px solid rgba(251,191,36,0.3)', background: 'rgba(251,191,36,0.06)', color: 'var(--warning)' }}>
@@ -122,25 +118,42 @@ export default function SolanaLpView({ snapshot }: { snapshot: SolanaLpSnapshot 
         <div className="mt-3"><Attribution /></div>
       </header>
 
+      {ok && (
+        <section aria-labelledby="tiers-heading" className="mb-10">
+          <h2 id="tiers-heading" className="mb-1 text-xl font-semibold text-ink">It depends on the fee tier</h2>
+          <p className="mb-3 text-sm text-ink/70">The same {ok.windowDays} days of trading and price moves, priced at four common fee tiers.</p>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            {ok.tiers.map(t => (
+              <div key={t.feePct} className="rounded-xl p-4" style={border}>
+                <p className="text-xs uppercase tracking-wider text-ink/55">{formatFeeTier(t.feePct)} fee</p>
+                <p className="mt-1 text-3xl font-bold text-ink">{formatShare(t.board.beatHoldShare)}</p>
+                <p className="mt-1 text-xs text-ink/70">of pools beat holding · median <span style={{ color: netColor(t.board.medianNet) }}>{formatPctSigned(t.board.medianNet)}</span></p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       {ok && ok.winners.length > 0 && (
         <section aria-labelledby="winners-heading" className="mb-10">
-          <h2 id="winners-heading" className="mb-1 text-xl font-semibold text-ink">Where LPs won</h2>
-          <p className="mb-3 text-sm text-ink/70">Pools where fees outran impermanent loss by the widest margin, last {ok.windowDays} days.</p>
-          <PoolTable rows={ok.winners} caption="Solana pools where the LP benchmark beat holding by the most" />
+          <h2 id="winners-heading" className="mb-1 text-xl font-semibold text-ink">Easiest pools to come out ahead</h2>
+          <p className="mb-3 text-sm text-ink/70">Lots of trading against little price drift: even a small fee would have covered impermanent loss.</p>
+          <PoolTable rows={ok.winners} refFee={refFee} caption="Solana pools with the lowest break-even fee" />
         </section>
       )}
 
       {ok && ok.losers.length > 0 && (
         <section aria-labelledby="losers-heading" className="mb-10">
-          <h2 id="losers-heading" className="mb-1 text-xl font-semibold text-ink">Where LPs lost</h2>
-          <p className="mb-3 text-sm text-ink/70">High volume is not the same as profit: in these pools the price move cost LPs more than fees paid.</p>
-          <PoolTable rows={ok.losers} caption="Solana pools where the LP benchmark trailed holding by the most" />
+          <h2 id="losers-heading" className="mb-1 text-xl font-semibold text-ink">Hardest pools to come out ahead</h2>
+          <p className="mb-3 text-sm text-ink/70">High volume is not the same as profit: here the price moved so far that only a very high fee would have covered the loss.</p>
+          <PoolTable rows={ok.losers} refFee={refFee} caption="Solana pools with the highest break-even fee" />
         </section>
       )}
 
       {ok && (
         <section aria-labelledby="segments-heading" className="mb-10">
-          <h2 id="segments-heading" className="mb-3 text-xl font-semibold text-ink">Who it worked for</h2>
+          <h2 id="segments-heading" className="mb-1 text-xl font-semibold text-ink">Who it worked for</h2>
+          <p className="mb-3 text-sm text-ink/70">Share of pools beating holding at a {refFee} fee.</p>
           <div className="grid gap-4 md:grid-cols-3">
             <SegmentTable title="By DEX" rows={ok.byDex} />
             <SegmentTable title="By pool age" rows={ok.byAge} />
@@ -153,10 +166,12 @@ export default function SolanaLpView({ snapshot }: { snapshot: SolanaLpSnapshot 
         <h2 id="method-heading" className="mb-3 text-xl font-semibold text-ink">How this is measured</h2>
         <ul className="list-disc space-y-2 pl-5 text-sm leading-relaxed text-ink/80">
           <li><strong>Benchmark position:</strong> a passive, full-range LP position held for the whole window. Concentrated or actively managed ranges (CLMM, DLMM) can do better or worse; this page does not model them.</li>
-          <li><strong>Fees earned:</strong> pool volume over the window × the pool&apos;s reported fee tier ÷ pool liquidity. Liquidity is taken at its current value, because only the current figure is available.</li>
+          <li><strong>Why a fee tier is assumed:</strong> the data source does not report a fee tier for the Solana pools scanned, so this page does not claim what LPs actually earned. It shows what the trading and price data alone can prove.</li>
+          <li><strong>Volume / liquidity:</strong> pool volume over the window ÷ pool liquidity. Liquidity is taken at its current value, because only the current figure is available.</li>
           <li><strong>Impermanent loss:</strong> the standard constant-product formula applied to the price change from the first open to the last close of the window.</li>
-          <li><strong>LP vs hold:</strong> fees earned plus impermanent loss. Positive means the LP ended ahead of someone who simply held both tokens.</li>
-          <li><strong>Exclusions:</strong> pools without a reported fee tier are counted as excluded, never estimated. Flags mark thin liquidity, one-day volume spikes and short history.</li>
+          <li><strong>Break-even fee:</strong> impermanent loss ÷ (volume / liquidity). The fee tier at which fees would exactly offset the loss; a pool charging more than this left LPs ahead of holding.</li>
+          <li><strong>LP vs hold at a fee tier:</strong> (volume / liquidity × fee) plus impermanent loss. Positive means the LP ended ahead of someone who simply held both tokens.</li>
+          <li><strong>Exclusions:</strong> pools whose daily volume is more than 20 times their liquidity, and tokens paired with themselves, are left out as not organic trading. Flags mark thin liquidity and short history.</li>
           <li><strong>Coverage:</strong> the most-traded Solana pools above a minimum liquidity and volume. Past results do not predict future results; this is not financial advice.</li>
         </ul>
         <div className="mt-4"><Attribution /></div>

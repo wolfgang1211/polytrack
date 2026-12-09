@@ -2,11 +2,11 @@
    Nothing here invents numbers: a pool without a reported fee tier is excluded and counted, and when CoinGecko data is
    unreachable the snapshot is "unavailable" rather than zeros. */
 import {
-  megafilter, topPools, poolsMulti, poolDailyCandles, coingeckoPlan, multiDebug, type Fetcher, type SolanaPool,
+  megafilter, topPools, poolsMulti, poolDailyCandles, coingeckoPlan, type Fetcher, type SolanaPool,
 } from './coingeckoOnchain';
 import { kvEnabled, kvGet, kvSetBody } from './kv';
 import {
-  ageBucket, liquidityBucket, lpOutcome, scoreboard, scoreboardBy,
+  ageBucket, atFee, liquidityBucket, lpOutcome, scoreboard, scoreboardBy,
   type Candle, type LpOutcome, type Scoreboard, type ScoredPool,
 } from './solanaLpMath';
 
@@ -18,7 +18,7 @@ export const SOLANA_LP_TOP_N = 15;
 export const SOLANA_LP_CONCURRENCY = 8;
 export const SOLANA_LP_DEMO_MAX_POOLS = 120;   // Demo plan: 10k calls/month, so each refresh is kept near 140 calls
 export const SOLANA_LP_CACHE_SEC = { pro: 3600, demo: 6 * 3600 } as const;
-const CACHE_KEY = 'solana-lp:snapshot:v2';
+const CACHE_KEY = 'solana-lp:snapshot:v3';
 let memo: SolanaLpSnapshot | null = null; // warm-instance copy, used when KV is not configured
 
 export interface SolanaLpRow {
@@ -27,12 +27,19 @@ export interface SolanaLpRow {
   dex: string;
   reserveUsd: number;
   volume24hUsd: number;
-  feePct: number | null;
+  feePct: number | null;      // fee tier reported by the data source, when it reports one
   ageDays: number | null;
-  outcome: LpOutcome;
+  outcome: LpOutcome;         // priced at the reference fee tier
 }
 
 export interface SegmentRow { value: string; board: Scoreboard }
+export interface TierRow { feePct: number; board: Scoreboard }
+
+/* The data source returns no fee tier for the Solana pools scanned (verified on live responses, Dec 2026), so the page
+   does not claim what LPs earned. It reports the measurable part - turnover and impermanent loss - as the fee tier a
+   pool would have needed to break even, and the share of pools that clear a set of common fee tiers. */
+export const SOLANA_LP_FEE_TIERS = [0.05, 0.25, 0.3, 1] as const;
+export const SOLANA_LP_REFERENCE_FEE = 0.25;
 
 export type SolanaLpSnapshot =
   | { status: 'unavailable'; generatedAt: string; reason: 'no_key' | 'no_data' }
@@ -41,11 +48,15 @@ export type SolanaLpSnapshot =
     generatedAt: string;
     windowDays: number;
     scanned: number;          // pools returned by the scan
-    measured: number;         // pools with usable price history
+    measured: number;         // pools in the result
+    excluded: number;         // left out: abnormal volume or a token paired with itself
     complete: boolean;        // false when part of the scan failed
-    board: Scoreboard;
-    winners: SolanaLpRow[];
-    losers: SolanaLpRow[];
+    referenceFeePct: number;
+    board: Scoreboard;        // at the reference fee tier
+    tiers: TierRow[];
+    medianBreakEvenFeePct: number | null;
+    winners: SolanaLpRow[];   // lowest break-even fee first
+    losers: SolanaLpRow[];    // highest break-even fee first
     byDex: SegmentRow[];
     byAge: SegmentRow[];
     bySize: SegmentRow[];
@@ -54,6 +65,12 @@ export type SolanaLpSnapshot =
 export interface PoolInput { pool: SolanaPool; candles: Candle[] }
 
 const dexLabel = (id: string | null) => (id ? id.replace(/[-_]+/g, ' ') : 'unknown');
+const sameTokenPair = (name: string) => { const [a, b] = name.split('/').map(x => x.trim().toLowerCase()); return Boolean(a) && a === b; };
+const medianOf = (xs: number[]): number | null => {
+  if (xs.length === 0) return null;
+  const v = [...xs].sort((x, y) => x - y); const m = v.length >> 1;
+  return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
+};
 
 /** Pure: pools + their daily candles -> page snapshot. */
 export function buildSolanaLpSnapshot(
@@ -63,28 +80,39 @@ export function buildSolanaLpSnapshot(
   const now = generatedAt.getTime();
   const windowDays = opts.windowDays ?? SOLANA_LP_WINDOW_DAYS;
   const rows: SolanaLpRow[] = [];
-  const scored: ScoredPool[] = [];
+  const raw: { key: string; outcome: LpOutcome; segment: Record<string, string> }[] = [];
+  let usable = 0;
   for (const { pool, candles } of inputs) {
     const outcome = lpOutcome(candles.slice(-windowDays), pool.feePct, pool.reserveUsd);
     if (!outcome) continue;
+    usable++;
+    // Volume many times the pool's liquidity per day, or a token paired with itself, is not organic trading; counting
+    // it would make LPs look better than they did.
+    if (outcome.breakEvenFeePct == null || outcome.flags.includes('turnover_spike') || sameTokenPair(pool.name)) continue;
     const dex = dexLabel(pool.dex);
+    const priced = atFee(outcome, SOLANA_LP_REFERENCE_FEE);
     rows.push({
       address: pool.address, name: pool.name, dex, reserveUsd: pool.reserveUsd, volume24hUsd: pool.volume24hUsd, feePct: pool.feePct,
-      ageDays: pool.createdAtMs && pool.createdAtMs <= now ? (now - pool.createdAtMs) / 86_400_000 : null, outcome,
+      ageDays: pool.createdAtMs && pool.createdAtMs <= now ? (now - pool.createdAtMs) / 86_400_000 : null, outcome: priced,
     });
-    scored.push({ key: pool.address, outcome, segment: { dex, age: ageBucket(pool.createdAtMs, now), size: liquidityBucket(pool.reserveUsd) } });
+    raw.push({ key: pool.address, outcome, segment: { dex, age: ageBucket(pool.createdAtMs, now), size: liquidityBucket(pool.reserveUsd) } });
   }
   if (rows.length === 0) return { status: 'unavailable', generatedAt: at, reason: 'no_data' };
-  const known = rows.filter(r => r.outcome.net != null).sort((a, b) => (b.outcome.net as number) - (a.outcome.net as number) || a.address.localeCompare(b.address));
+  const scoredAt = (fee: number): ScoredPool[] => raw.map(r => ({ ...r, outcome: atFee(r.outcome, fee) }));
+  const ref = scoredAt(SOLANA_LP_REFERENCE_FEE);
+  const byBreakEven = [...rows].sort((a, b) => (a.outcome.breakEvenFeePct as number) - (b.outcome.breakEvenFeePct as number) || a.address.localeCompare(b.address));
   return {
     status: 'ok', generatedAt: at, windowDays,
-    scanned: opts.scanned ?? inputs.length, measured: rows.length, complete: opts.complete ?? true,
-    board: scoreboard(scored),
-    winners: known.slice(0, SOLANA_LP_TOP_N),
-    losers: known.slice(-SOLANA_LP_TOP_N).reverse().filter(r => (r.outcome.net as number) < 0),
-    byDex: scoreboardBy(scored, 'dex').slice(0, 8),
-    byAge: scoreboardBy(scored, 'age'),
-    bySize: scoreboardBy(scored, 'size'),
+    scanned: opts.scanned ?? inputs.length, measured: rows.length, excluded: usable - rows.length, complete: opts.complete ?? true,
+    referenceFeePct: SOLANA_LP_REFERENCE_FEE,
+    board: scoreboard(ref),
+    tiers: SOLANA_LP_FEE_TIERS.map(feePct => ({ feePct, board: scoreboard(scoredAt(feePct)) })),
+    medianBreakEvenFeePct: medianOf(rows.map(r => r.outcome.breakEvenFeePct as number)),
+    winners: byBreakEven.slice(0, SOLANA_LP_TOP_N),
+    losers: byBreakEven.slice(-SOLANA_LP_TOP_N).reverse().filter(r => !r.outcome.beatHold),
+    byDex: scoreboardBy(ref, 'dex').slice(0, 8),
+    byAge: scoreboardBy(ref, 'age'),
+    bySize: scoreboardBy(ref, 'size'),
   };
 }
 
@@ -122,7 +150,6 @@ export async function loadSolanaLpSnapshot(fetcher: Fetcher = fetch, generatedAt
   const pools = [...seen.values()];
   const inputs = await mapLimit(pools, SOLANA_LP_CONCURRENCY, async pool => ({ pool, candles: await poolDailyCandles(pool.address, SOLANA_LP_WINDOW_DAYS, fetcher) }));
   const withHistory = inputs.filter(i => i.candles.length > 0);
-  console.info('[solana-lp] debug', JSON.stringify({ multiRows: detailed.length, multiDebug, names: pools.slice(0, 8).map(p => `${p.name} | ${p.dex} | ${p.feePct}`) }));
   console.info('[solana-lp] snapshot', { plan, pools: pools.length, emptyPages, withHistory: withHistory.length, feeKnown: pools.filter(p => p.feePct != null).length, ms: Date.now() - started });
   return buildSolanaLpSnapshot(withHistory, generatedAt, { scanned: pools.length, complete: emptyPages === 0 && withHistory.length === inputs.length });
 }
@@ -154,6 +181,9 @@ export const formatUsdCompact = (n: number): string =>
   n >= 1e9 ? `$${(n / 1e9).toFixed(2)}B` : n >= 1e6 ? `$${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `$${(n / 1e3).toFixed(1)}K` : `$${n.toFixed(0)}`;
 export const formatPctSigned = (f: number | null, digits = 2): string =>
   f == null ? '—' : `${f > 0 ? '+' : f < 0 ? '−' : ''}${Math.abs(f * 100).toFixed(digits)}%`;
+export const formatFeeTier = (pct: number | null): string =>
+  pct == null ? '—' : pct >= 100 ? '100%+' : `${pct >= 10 ? pct.toFixed(0) : pct >= 1 ? pct.toFixed(1) : pct.toFixed(2)}%`;
+export const formatTurnover = (x: number): string => `${x >= 10 ? x.toFixed(0) : x.toFixed(1)}×`;
 export const formatShare = (f: number | null): string => (f == null ? '—' : `${Math.round(f * 100)}%`);
 export const formatUtcMinute = (iso: string): string => `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`;
 export const poolUrl = (address: string): string => `https://www.geckoterminal.com/solana/pools/${encodeURIComponent(address)}`;

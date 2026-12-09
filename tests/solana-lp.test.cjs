@@ -138,34 +138,45 @@ const pool = (address, o = {}) => ({
 const flat = v => [candle(1, 1, 1, v), candle(2, 1, 1, v)];
 const pump = v => [candle(1, 1, 2, v), candle(2, 2, 4, v)];
 
-test('snapshot: headline share, winners and losers, unknown fees excluded, segments', () => {
+test('snapshot: break-even fee, share at each fee tier, abnormal volume excluded, segments', () => {
   const s = page.buildSolanaLpSnapshot([
-    { pool: pool('A'), candles: flat(1_000_000) },                         // wins: fees, no IL
-    { pool: pool('B', { dex: 'orca' }), candles: pump(100_000) },          // loses: IL -20%
-    { pool: pool('C', { feePct: null }), candles: flat(1_000_000) },       // excluded
-    { pool: pool('D', { reserveUsd: 0 }), candles: flat(1) },              // unusable
-  ], AT, { scanned: 4 });
+    { pool: pool('A'), candles: flat(1_000_000) },                                   // no IL: break-even fee 0
+    { pool: pool('B', { dex: 'orca' }), candles: pump(1_000_000) },                  // IL -20% on 4x turnover: break-even 5%
+    { pool: pool('C', { feePct: null }), candles: flat(1_000_000) },                 // unknown fee is fine now
+    { pool: pool('W', { reserveUsd: 10_000 }), candles: flat(5_000_000) },           // 500x daily turnover: excluded
+    { pool: pool('S', { name: 'XX / XX' }), candles: flat(1_000_000) },              // token paired with itself: excluded
+    { pool: pool('D', { reserveUsd: 0 }), candles: flat(1) },                        // unusable
+  ], AT, { scanned: 6 });
   assert.equal(s.status, 'ok');
-  assert.equal(s.scanned, 4);
   assert.equal(s.measured, 3);
-  assert.equal(s.board.pools, 2);
-  assert.equal(s.board.excluded, 1);
-  near(s.board.beatHoldShare, 0.5);
-  assert.deepEqual(s.winners.map(r => r.address), ['A', 'B']);
+  assert.equal(s.excluded, 2);
+  assert.equal(s.referenceFeePct, 0.25);
+  near(s.board.beatHoldShare, 2 / 3);
+  const b = s.winners.find(r => r.address === 'B');
+  near(b.outcome.breakEvenFeePct, 5);
+  near(b.outcome.net, 4 * 0.0025 - 0.2);
+  assert.equal(s.winners[s.winners.length - 1].address, 'B');
   assert.deepEqual(s.losers.map(r => r.address), ['B']);
+  assert.deepEqual(s.tiers.map(t => t.feePct), [0.05, 0.25, 0.3, 1]);
+  assert.ok(s.tiers.every(t => t.board.pools === 3));
+  near(s.medianBreakEvenFeePct, 0);
   assert.deepEqual(s.byDex.map(g => g.value).sort(), ['orca', 'raydium clmm']);
   assert.equal(page.buildSolanaLpSnapshot([], AT).status, 'unavailable');
+  near(m.atFee(b.outcome, 6).net, 4 * 0.06 - 0.2);
+  assert.equal(m.atFee(b.outcome, 6).beatHold, true);
 });
 
-test('view: states the result with attribution and method; unavailable state shows no numbers', () => {
+test('view: states the result with the assumed fee, attribution and method; unavailable state shows no numbers', () => {
   const ok = renderToStaticMarkup(React.createElement(View, { snapshot: page.buildSolanaLpSnapshot([
-    { pool: pool('A'), candles: flat(1_000_000) }, { pool: pool('B'), candles: pump(100_000) },
+    { pool: pool('A'), candles: flat(1_000_000) }, { pool: pool('B'), candles: pump(1_000_000) },
   ], AT) }));
   assert.match(ok, /data-testid="headline-share">50%</);
   assert.match(ok, /<strong>1 of 2<\/strong>/);
+  assert.match(ok, /charging a <!-- -->0\.25%<!-- --> fee|charging a 0\.25% fee/);
+  assert.match(ok, /Break-even fee/);
+  assert.match(ok, /does not report a fee tier/);
   assert.match(ok, /Data by/);
   assert.match(ok, /Coingecko API/);
-  assert.match(ok, /full-range LP position/);
   assert.match(ok, /geckoterminal\.com\/solana\/pools\/A/);
   assert.doesNotMatch(ok, /NaN|undefined/);
   const down = renderToStaticMarkup(React.createElement(View, { snapshot: { status: 'unavailable', generatedAt: AT.toISOString(), reason: 'no_key' } }));
@@ -198,6 +209,7 @@ test('loader: no key -> unavailable without requests; with key -> scan, fee tier
     assert.equal(s.scanned, 2);
     assert.equal(s.board.pools, 2);
     assert.equal(s.winners[0].feePct, 0.3);
+    assert.equal(s.measured, 2);
     assert.equal(s.complete, true); // trailing empty pages mean the list ended, not a failure
     assert.equal(urls.filter(u => u.includes('/ohlcv/day')).length, 2);
     assert.ok(urls.every(u => !u.includes('SYNTHETIC-KEY')));
