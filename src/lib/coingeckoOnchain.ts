@@ -48,6 +48,15 @@ const numOrNull = (v: unknown): number | null => {
 type Json = Record<string, unknown>;
 const obj = (v: unknown): Json => (v && typeof v === 'object' ? (v as Json) : {});
 
+/** Fee tier printed at the end of the API's pool name (e.g. "SOL / USDC 0.04%"); the docs note `name` includes it. */
+export function feeFromName(name: unknown): number | null {
+  if (typeof name !== 'string') return null;
+  const m = name.match(/(\d+(?:\.\d+)?)\s*%\s*$/);
+  if (!m) return null;
+  const n = Number(m[1]);
+  return Number.isFinite(n) && n >= 0 && n <= 100 ? n : null;
+}
+
 /** One JSON:API pool resource -> SolanaPool. Exported for tests. */
 export function parsePool(resource: unknown): SolanaPool | null {
   const r = obj(resource);
@@ -69,7 +78,7 @@ export function parsePool(resource: unknown): SolanaPool | null {
     reserveUsd: num(a.reserve_in_usd),
     volume24hUsd: num(obj(a.volume_usd).h24),
     tx24h: num(tx.buys) + num(tx.sells),
-    feePct: numOrNull(a.pool_fee_percentage),
+    feePct: numOrNull(a.pool_fee_percentage) ?? feeFromName(a.name),
     baseTokenId: relId('base_token'),
     quoteTokenId: relId('quote_token'),
   };

@@ -18,7 +18,8 @@ export const SOLANA_LP_TOP_N = 15;
 export const SOLANA_LP_CONCURRENCY = 8;
 export const SOLANA_LP_DEMO_MAX_POOLS = 120;   // Demo plan: 10k calls/month, so each refresh is kept near 140 calls
 export const SOLANA_LP_CACHE_SEC = { pro: 3600, demo: 6 * 3600 } as const;
-const CACHE_KEY = 'solana-lp:snapshot:v1';
+const CACHE_KEY = 'solana-lp:snapshot:v2';
+let memo: SolanaLpSnapshot | null = null; // warm-instance copy, used when KV is not configured
 
 export interface SolanaLpRow {
   address: string;
@@ -129,19 +130,22 @@ export async function loadSolanaLpSnapshot(fetcher: Fetcher = fetch, generatedAt
     deployments do not spend API calls; a failed refresh keeps serving the last good copy rather than going blank. */
 export async function getSolanaLpSnapshot(now = new Date()): Promise<SolanaLpSnapshot> {
   const plan = coingeckoPlan();
-  let cached: SolanaLpSnapshot | null = null;
+  let cached: SolanaLpSnapshot | null = memo;
   if (kvEnabled) {
     try { const raw = await kvGet(CACHE_KEY); cached = raw ? JSON.parse(raw) as SolanaLpSnapshot : null; } catch { cached = null; }
   }
   const maxAgeSec = SOLANA_LP_CACHE_SEC[plan ?? 'demo'];
   const fresh = cached?.status === 'ok' && now.getTime() - Date.parse(cached.generatedAt) < maxAgeSec * 1000;
   if (cached && (fresh || !plan)) return cached;
+  console.info('[solana-lp] refresh', { plan, kv: kvEnabled, hadCopy: Boolean(cached) });
   const next = await loadSolanaLpSnapshot(fetch, now);
-  if (next.status === 'ok') {
+  // Only a snapshot with measured pools replaces the stored copy; an empty one is shown but not kept.
+  if (next.status === 'ok' && next.board.pools > 0) {
+    memo = next;
     if (kvEnabled) await kvSetBody(CACHE_KEY, JSON.stringify(next), 7 * 86_400).catch(() => false);
     return next;
   }
-  return cached?.status === 'ok' ? cached : next;
+  return cached?.status === 'ok' && cached.board.pools > 0 ? cached : next;
 }
 
 /* ---------- formatting (shared by the view and tests) ---------- */

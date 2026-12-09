@@ -237,3 +237,14 @@ test('demo plan: public root and demo header, top-pools scan with the floor appl
     if (savedDemo === undefined) delete process.env.COINGECKO_DEMO_API_KEY; else process.env.COINGECKO_DEMO_API_KEY = savedDemo;
   }
 });
+
+test('fee tier: taken from the fee field, else from the fee printed in the pool name, else unknown', () => {
+  assert.equal(cg.feeFromName('SOL / USDC 0.04%'), 0.04);
+  assert.equal(cg.feeFromName('AAA / SOL 1%'), 1);
+  assert.equal(cg.feeFromName('AAA / SOL'), null);
+  assert.equal(cg.feeFromName('100% / SOL'), null);
+  assert.equal(cg.feeFromName(null), null);
+  assert.equal(cg.parsePool(resource({ pool_fee_percentage: null, name: 'AAA / SOL 0.3%' })).feePct, 0.3);
+  assert.equal(cg.parsePool(resource({ pool_fee_percentage: '0.25', name: 'AAA / SOL 0.3%' })).feePct, 0.25);
+  assert.equal(cg.parsePool(resource({ pool_fee_percentage: null, name: 'AAA / SOL' })).feePct, null);
+});
