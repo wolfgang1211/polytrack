@@ -2,8 +2,9 @@
    Nothing here invents numbers: a pool without a reported fee tier is excluded and counted, and when CoinGecko data is
    unreachable the snapshot is "unavailable" rather than zeros. */
 import {
-  megafilter, poolsMulti, poolDailyCandles, coingeckoEnabled, type Fetcher, type SolanaPool,
+  megafilter, topPools, poolsMulti, poolDailyCandles, coingeckoPlan, type Fetcher, type SolanaPool,
 } from './coingeckoOnchain';
+import { kvEnabled, kvGet, kvSetBody } from './kv';
 import {
   ageBucket, liquidityBucket, lpOutcome, scoreboard, scoreboardBy,
   type Candle, type LpOutcome, type Scoreboard, type ScoredPool,
@@ -15,6 +16,9 @@ export const SOLANA_LP_MIN_RESERVE_USD = 10_000;
 export const SOLANA_LP_MIN_VOLUME_USD = 5_000;
 export const SOLANA_LP_TOP_N = 15;
 export const SOLANA_LP_CONCURRENCY = 8;
+export const SOLANA_LP_DEMO_MAX_POOLS = 120;   // Demo plan: 10k calls/month, so each refresh is kept near 140 calls
+export const SOLANA_LP_CACHE_SEC = { pro: 3600, demo: 6 * 3600 } as const;
+const CACHE_KEY = 'solana-lp:snapshot:v1';
 
 export interface SolanaLpRow {
   address: string;
@@ -94,12 +98,20 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promis
 
 /** Server only: scan the most-traded Solana pools, attach fee tiers and daily candles, build the snapshot. */
 export async function loadSolanaLpSnapshot(fetcher: Fetcher = fetch, generatedAt = new Date()): Promise<SolanaLpSnapshot> {
-  if (!coingeckoEnabled()) return { status: 'unavailable', generatedAt: generatedAt.toISOString(), reason: 'no_key' };
+  const plan = coingeckoPlan();
+  if (!plan) return { status: 'unavailable', generatedAt: generatedAt.toISOString(), reason: 'no_key' };
   const started = Date.now();
-  const pages = await mapLimit(Array.from({ length: SOLANA_LP_PAGES }, (_, i) => i + 1), 4, page =>
-    megafilter({ page, sort: 'h24_volume_usd_desc', reserveMinUsd: SOLANA_LP_MIN_RESERVE_USD, volume24hMinUsd: SOLANA_LP_MIN_VOLUME_USD }, fetcher));
+  // Paid plan: megafilter applies the liquidity and volume floor server-side. Demo plan: megafilter is not available,
+  // so the top-pools list is scanned and the same floor is applied here.
+  const pages = await mapLimit(Array.from({ length: SOLANA_LP_PAGES }, (_, i) => i + 1), 4, page => plan === 'pro'
+    ? megafilter({ page, sort: 'h24_volume_usd_desc', reserveMinUsd: SOLANA_LP_MIN_RESERVE_USD, volume24hMinUsd: SOLANA_LP_MIN_VOLUME_USD }, fetcher)
+    : topPools(page, fetcher));
   const seen = new Map<string, SolanaPool>();
-  for (const p of pages.flat()) if (!seen.has(p.address)) seen.set(p.address, p);
+  for (const p of pages.flat()) {
+    if (seen.has(p.address) || p.reserveUsd < SOLANA_LP_MIN_RESERVE_USD || p.volume24hUsd < SOLANA_LP_MIN_VOLUME_USD) continue;
+    if (plan === 'demo' && seen.size >= SOLANA_LP_DEMO_MAX_POOLS) break;
+    seen.set(p.address, p);
+  }
   // An empty page after the list has ended is normal; an empty page followed by a filled one is a failed request.
   const lastFilled = pages.reduce((last, p, i) => (p.length > 0 ? i : last), -1);
   const emptyPages = pages.slice(0, lastFilled + 1).filter(p => p.length === 0).length;
@@ -109,8 +121,27 @@ export async function loadSolanaLpSnapshot(fetcher: Fetcher = fetch, generatedAt
   const pools = [...seen.values()];
   const inputs = await mapLimit(pools, SOLANA_LP_CONCURRENCY, async pool => ({ pool, candles: await poolDailyCandles(pool.address, SOLANA_LP_WINDOW_DAYS, fetcher) }));
   const withHistory = inputs.filter(i => i.candles.length > 0);
-  console.info('[solana-lp] snapshot', { pools: pools.length, emptyPages, withHistory: withHistory.length, feeKnown: pools.filter(p => p.feePct != null).length, ms: Date.now() - started });
+  console.info('[solana-lp] snapshot', { plan, pools: pools.length, emptyPages, withHistory: withHistory.length, feeKnown: pools.filter(p => p.feePct != null).length, ms: Date.now() - started });
   return buildSolanaLpSnapshot(withHistory, generatedAt, { scanned: pools.length, complete: emptyPages === 0 && withHistory.length === inputs.length });
+}
+
+/** Server only: the snapshot the page renders. A stored copy is reused while fresh, so page rebuilds and preview
+    deployments do not spend API calls; a failed refresh keeps serving the last good copy rather than going blank. */
+export async function getSolanaLpSnapshot(now = new Date()): Promise<SolanaLpSnapshot> {
+  const plan = coingeckoPlan();
+  let cached: SolanaLpSnapshot | null = null;
+  if (kvEnabled) {
+    try { const raw = await kvGet(CACHE_KEY); cached = raw ? JSON.parse(raw) as SolanaLpSnapshot : null; } catch { cached = null; }
+  }
+  const maxAgeSec = SOLANA_LP_CACHE_SEC[plan ?? 'demo'];
+  const fresh = cached?.status === 'ok' && now.getTime() - Date.parse(cached.generatedAt) < maxAgeSec * 1000;
+  if (cached && (fresh || !plan)) return cached;
+  const next = await loadSolanaLpSnapshot(fetch, now);
+  if (next.status === 'ok') {
+    if (kvEnabled) await kvSetBody(CACHE_KEY, JSON.stringify(next), 7 * 86_400).catch(() => false);
+    return next;
+  }
+  return cached?.status === 'ok' ? cached : next;
 }
 
 /* ---------- formatting (shared by the view and tests) ---------- */

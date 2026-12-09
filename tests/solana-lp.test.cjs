@@ -182,7 +182,7 @@ test('loader: no key -> unavailable without requests; with key -> scan, fee tier
   assert.equal((await page.loadSolanaLpSnapshot(none, AT)).reason, 'no_key');
   assert.equal(calls, 0);
   process.env.COINGECKO_API_KEY = 'SYNTHETIC-KEY';
-  const res = (address, fee) => ({ attributes: { address, name: `SYN${address}`, reserve_in_usd: '500000', volume_usd: { h24: '1000' }, pool_fee_percentage: fee }, relationships: { dex: { data: { id: 'orca' } } } });
+  const res = (address, fee) => ({ attributes: { address, name: `SYN${address}`, reserve_in_usd: '500000', volume_usd: { h24: '100000' }, pool_fee_percentage: fee }, relationships: { dex: { data: { id: 'orca' } } } });
   const urls = [];
   const fetcher = async url => {
     urls.push(url);
@@ -203,5 +203,37 @@ test('loader: no key -> unavailable without requests; with key -> scan, fee tier
     assert.ok(urls.every(u => !u.includes('SYNTHETIC-KEY')));
   } finally {
     if (saved === undefined) delete process.env.COINGECKO_API_KEY; else process.env.COINGECKO_API_KEY = saved;
+  }
+});
+
+test('demo plan: public root and demo header, top-pools scan with the floor applied locally, pool cap', async () => {
+  const savedPro = process.env.COINGECKO_API_KEY, savedDemo = process.env.COINGECKO_DEMO_API_KEY;
+  delete process.env.COINGECKO_API_KEY;
+  process.env.COINGECKO_DEMO_API_KEY = 'SYNTHETIC-DEMO';
+  const res = (address, reserve) => ({ attributes: { address, name: `SYN${address}`, reserve_in_usd: String(reserve), volume_usd: { h24: '900000' }, pool_fee_percentage: '0.25' }, relationships: { dex: { data: { id: 'orca' } } } });
+  const calls = [];
+  const fetcher = async (url, init) => {
+    calls.push({ url, init });
+    let body = {};
+    if (/\/networks\/solana\/pools\?page=1&/.test(url)) body = { data: [res('A', 500000), res('TINY', 50), ...Array.from({ length: 130 }, (_, i) => res(`P${i}`, 400000))] };
+    else if (url.includes('/pools/multi/')) body = { data: [] };
+    else if (url.includes('/ohlcv/day')) body = { data: { attributes: { ohlcv_list: [[100, 1, 1, 1, 1, 1000]] } } };
+    return { ok: true, json: async () => body };
+  };
+  try {
+    assert.equal(cg.coingeckoPlan(), 'demo');
+    const s = await page.loadSolanaLpSnapshot(fetcher, AT);
+    assert.equal(s.status, 'ok');
+    assert.equal(s.scanned, page.SOLANA_LP_DEMO_MAX_POOLS);
+    assert.ok(calls.every(c => c.url.startsWith('https://api.coingecko.com/api/v3/onchain/')));
+    assert.ok(calls.every(c => c.init.headers['x-cg-demo-api-key'] === 'SYNTHETIC-DEMO' && !c.url.includes('SYNTHETIC-DEMO')));
+    assert.ok(!calls.some(c => c.url.includes('megafilter')));
+    assert.ok(!calls.some(c => c.url.includes('/TINY/')));
+    assert.equal(calls.filter(c => c.url.includes('/pools/multi/')).length, 4); // 120 addresses, 30 per call
+    process.env.COINGECKO_API_KEY = 'SYNTHETIC-KEY';
+    assert.equal(cg.coingeckoPlan(), 'pro');
+  } finally {
+    if (savedPro === undefined) delete process.env.COINGECKO_API_KEY; else process.env.COINGECKO_API_KEY = savedPro;
+    if (savedDemo === undefined) delete process.env.COINGECKO_DEMO_API_KEY; else process.env.COINGECKO_DEMO_API_KEY = savedDemo;
   }
 });

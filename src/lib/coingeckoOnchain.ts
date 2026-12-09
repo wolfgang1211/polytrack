@@ -4,9 +4,21 @@
    degrade to an "unavailable" state rather than showing invented numbers. */
 import type { Candle } from './solanaLpMath';
 
-const BASE = 'https://pro-api.coingecko.com/api/v3/onchain';
 export const NETWORK = 'solana';
-export const coingeckoEnabled = () => Boolean(process.env.COINGECKO_API_KEY);
+
+/* Two key types: the paid/hackathon key (COINGECKO_API_KEY, Pro root, megafilter available) and the free Demo key
+   (COINGECKO_DEMO_API_KEY, public root, 100 calls/min and 10k calls/month, no megafilter). The paid key wins. */
+export type CoingeckoPlan = 'pro' | 'demo';
+interface PlanConfig { plan: CoingeckoPlan; base: string; header: string; key: string; paceMs: number; multiMax: number }
+function planConfig(): PlanConfig | null {
+  const pro = process.env.COINGECKO_API_KEY;
+  if (pro) return { plan: 'pro', base: 'https://pro-api.coingecko.com/api/v3/onchain', header: 'x-cg-pro-api-key', key: pro, paceMs: 150, multiMax: 50 };
+  const demo = process.env.COINGECKO_DEMO_API_KEY;
+  if (demo) return { plan: 'demo', base: 'https://api.coingecko.com/api/v3/onchain', header: 'x-cg-demo-api-key', key: demo, paceMs: 750, multiMax: 30 };
+  return null;
+}
+export const coingeckoPlan = (): CoingeckoPlan | null => planConfig()?.plan ?? null;
+export const coingeckoEnabled = () => planConfig() !== null;
 
 export type Fetcher = (url: string, init?: RequestInit) => Promise<Response>;
 
@@ -76,12 +88,23 @@ export function parseOhlcv(body: unknown): Candle[] {
   return out.sort((x, y) => x.t - y.t);
 }
 
+// Requests through the real network are spaced out to stay under the plan's per-minute limit; injected fetchers
+// (tests) are not paced.
+let nextSlot = 0;
+async function pace(ms: number): Promise<void> {
+  const now = Date.now();
+  const at = Math.max(now, nextSlot);
+  nextSlot = at + ms;
+  if (at > now) await new Promise(resolve => setTimeout(resolve, at - now));
+}
+
 async function get(path: string, fetcher: Fetcher): Promise<unknown | null> {
-  const key = process.env.COINGECKO_API_KEY;
-  if (!key) return null;
+  const cfg = planConfig();
+  if (!cfg) return null;
   try {
-    const res = await fetcher(`${BASE}${path}`, { headers: { 'x-cg-pro-api-key': key, accept: 'application/json' }, cache: 'no-store' });
-    if (!res.ok) return null;
+    if (fetcher === fetch) await pace(cfg.paceMs);
+    const res = await fetcher(`${cfg.base}${path}`, { headers: { [cfg.header]: cfg.key, accept: 'application/json' }, cache: 'no-store' });
+    if (!res.ok) { console.warn('[coingecko] request failed', { status: res.status, path: path.split('?')[0].replace(/[1-9A-HJ-NP-Za-km-z]{32,}/g, ':addr') }); return null; }
     return await res.json();
   } catch {
     return null;
@@ -115,13 +138,18 @@ export async function megafilter(q: MegafilterQuery, fetcher: Fetcher = fetch): 
   return Array.isArray(body.data) ? body.data.map(parsePool).filter((p): p is SolanaPool => p !== null) : [];
 }
 
-export const MULTI_MAX = 50;
+/** Top pools on Solana by 24h volume (up to 20 per page; pages beyond 10 need the Analyst plan). Works on Demo. */
+export async function topPools(page: number, fetcher: Fetcher = fetch): Promise<SolanaPool[]> {
+  const body = obj(await get(`/networks/${NETWORK}/pools?page=${page}&sort=h24_volume_usd_desc&include=dex`, fetcher));
+  return Array.isArray(body.data) ? body.data.map(parsePool).filter((p): p is SolanaPool => p !== null) : [];
+}
 
-/** Pool data for up to 50 addresses per call; this is where pool_fee_percentage comes from. */
+/** Pool data for several addresses per call (50 on paid plans, 30 on Demo); this is where pool_fee_percentage comes from. */
 export async function poolsMulti(addresses: string[], fetcher: Fetcher = fetch): Promise<SolanaPool[]> {
   const out: SolanaPool[] = [];
-  for (let i = 0; i < addresses.length; i += MULTI_MAX) {
-    const chunk = addresses.slice(i, i + MULTI_MAX);
+  const max = planConfig()?.multiMax ?? 30;
+  for (let i = 0; i < addresses.length; i += max) {
+    const chunk = addresses.slice(i, i + max);
     const body = obj(await get(`/networks/${NETWORK}/pools/multi/${chunk.join(',')}?include=dex`, fetcher));
     if (Array.isArray(body.data)) for (const r of body.data) { const p = parsePool(r); if (p) out.push(p); }
   }
