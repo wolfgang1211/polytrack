@@ -11,13 +11,13 @@ import {
 } from './solanaLpMath';
 
 export const SOLANA_LP_WINDOW_DAYS = 7;
-export const SOLANA_LP_MIN_RESERVE_USD = 10_000;
+export const SOLANA_LP_MIN_RESERVE_USD = 5_000; // a freshly graduated PumpSwap pool holds roughly 85 SOL a side, under $10K at current prices
 export const SOLANA_LP_MIN_VOLUME_USD = 5_000;
 export const SOLANA_LP_TOP_N = 15;
 export const SOLANA_LP_CONCURRENCY = 8;
 export const SOLANA_LP_MAX_POOLS = { pro: 300, demo: 100 } as const; // Demo: 10k calls/month, ~110 calls per refresh
 export const SOLANA_LP_CACHE_SEC = { pro: 3600, demo: 8 * 3600 } as const;
-const CACHE_KEY = 'solana-lp:snapshot:v5';
+const CACHE_KEY = 'solana-lp:snapshot:v6';
 let memo: SolanaLpSnapshot | null = null; // warm-instance copy, used when KV is not configured
 
 /* Scope: constant-product DEXes only. There the benchmark (a passive position across the whole price range) is how
