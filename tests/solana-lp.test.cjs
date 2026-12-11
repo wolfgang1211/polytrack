@@ -20,10 +20,15 @@ test('impermanent loss: zero at ratio 1, symmetric for x and 1/x, known values',
 });
 
 test('lpOutcome: fees minus IL decides whether LP beat holding', () => {
-  // price doubles (IL -5.72%), $2M volume on $1M liquidity at 0.25% -> fee yield 0.5% -> LP loses to holding
+  // price doubles (IL -5.72%); liquidity is rebuilt per day from the price path: sqrt(mid / last close)
   const lose = m.lpOutcome([candle(1, 1, 1.5, 1_000_000), candle(2, 1.5, 2, 1_000_000)], 0.25, 1_000_000);
-  near(lose.feeYield, 0.005);
-  near(lose.net, 0.005 + m.impermanentLoss(2));
+  const turn = 1 / Math.sqrt(1.25 / 2) + 1 / Math.sqrt(1.75 / 2);
+  near(lose.turnover, turn);
+  near(lose.feeYield, turn * 0.0025);
+  near(lose.net, turn * 0.0025 + m.impermanentLoss(2));
+  // a coin that fell 75%: the pool was twice as deep when the volume happened, so the yield is half the naive figure
+  const crash = m.lpOutcome([candle(1, 4, 4, 1_000_000), candle(2, 4, 1, 0)], 0.25, 1_000_000);
+  near(crash.turnover, 0.5);
   assert.equal(lose.beatHold, false);
   // flat price, same volume -> LP wins by the fee yield
   const win = m.lpOutcome([candle(1, 1, 1.02, 1_000_000), candle(2, 1.02, 1, 1_000_000)], 0.25, 1_000_000);
@@ -154,8 +159,9 @@ test('snapshot: LP vs hold at the published LP share; out-of-scope and abnormal 
   near(s.winners[0].outcome.net, 4 * 0.002);
   assert.deepEqual(s.winners.map(r => r.address), ['A']);
   assert.deepEqual(s.losers.map(r => r.address), ['B']);
-  near(s.losers[0].outcome.net, 4 * 0.0022 - 0.2);
-  near(s.losers[0].outcome.breakEvenFeePct, 5);
+  const turnB = 2 / Math.sqrt(1.5 / 4) + 2 / Math.sqrt(3 / 4);
+  near(s.losers[0].outcome.net, turnB * 0.0022 - 0.2);
+  near(s.losers[0].outcome.breakEvenFeePct, (0.2 / turnB) * 100);
   assert.deepEqual(s.byDex.map(g => g.value).sort(), ['PumpSwap', 'Raydium AMM v4']);
   assert.equal(page.buildSolanaLpSnapshot([], AT).status, 'unavailable');
   assert.equal(page.buildSolanaLpSnapshot([{ pool: pool('C', { feePct: null }), candles: flat(1) }], AT).status, 'unavailable');

@@ -17,7 +17,7 @@ export const SOLANA_LP_TOP_N = 15;
 export const SOLANA_LP_CONCURRENCY = 8;
 export const SOLANA_LP_MAX_POOLS = { pro: 300, demo: 100 } as const; // Demo: 10k calls/month, ~110 calls per refresh
 export const SOLANA_LP_CACHE_SEC = { pro: 3600, demo: 8 * 3600 } as const;
-const CACHE_KEY = 'solana-lp:snapshot:v4';
+const CACHE_KEY = 'solana-lp:snapshot:v5';
 let memo: SolanaLpSnapshot | null = null; // warm-instance copy, used when KV is not configured
 
 /* Scope: constant-product DEXes only. There the benchmark (a passive position across the whole price range) is how
@@ -163,7 +163,7 @@ export async function loadSolanaLpSnapshot(fetcher: Fetcher = fetch, generatedAt
   const inputs = await mapLimit(pools, SOLANA_LP_CONCURRENCY, async pool => ({ pool, candles: await poolDailyCandles(pool.address, SOLANA_LP_WINDOW_DAYS, fetcher) }));
   const withHistory = inputs.filter(i => i.candles.length > 0);
   console.info('[solana-lp] snapshot', {
-    plan, listed: all.length, perDex: perDex.map((l, i) => `${SOLANA_LP_DEXES[i].id}:${l.length}`), pools: pools.length, firstPagesEmpty,
+    plan, listed: all.length, floor: SOLANA_LP_DEXES.map(d => { const l = all.filter(p => p.dex === d.id); return `${d.id}: n=${l.length} res0=${l.filter(p => p.reserveUsd === 0).length} res<10k=${l.filter(p => p.reserveUsd < 10_000).length} vol<5k=${l.filter(p => p.volume24hUsd < 5_000).length}`; }), perDex: perDex.map((l, i) => `${SOLANA_LP_DEXES[i].id}:${l.length}`), pools: pools.length, firstPagesEmpty,
     withHistory: withHistory.length, solPriceUsd, lowTier: pools.filter(p => p.feePct === PUMPSWAP_LOW_TIER_LP_FEE_PCT).length, ms: Date.now() - started,
   });
   return buildSolanaLpSnapshot(withHistory, generatedAt, { scanned: pools.length, complete: firstPagesEmpty.length === 0 && withHistory.length === inputs.length });

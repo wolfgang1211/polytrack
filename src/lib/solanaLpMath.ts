@@ -12,7 +12,7 @@ export interface LpOutcome {
   feeYield: number | null;  // fees earned / liquidity over the window (fraction); null when the fee tier is unknown
   net: number | null;       // feeYield + il: LP result relative to holding (fraction)
   beatHold: boolean | null; // net > 0
-  turnover: number;         // window volume / liquidity
+  turnover: number;         // sum over days of volume / that day's rebuilt liquidity
   breakEvenFeePct: number | null; // fee tier at which fees exactly offset impermanent loss; null without volume
   flags: LpFlag[];
 }
@@ -20,7 +20,7 @@ export interface LpOutcome {
 export type LpFlag = 'fee_unknown' | 'thin_liquidity' | 'turnover_spike' | 'short_history';
 
 export const THIN_LIQUIDITY_USD = 10_000;
-export const TURNOVER_SPIKE_PER_DAY = 20; // daily volume above 20x liquidity is usually one hot day, not a yield
+export const TURNOVER_SPIKE_PER_DAY = 50; // daily volume above 50x liquidity is treated as a data problem, not a yield
 export const MIN_CANDLES = 2;
 
 /** Impermanent loss of a 50/50 constant-product position when the price moves by `ratio` (new / old). 0 at ratio 1. */
@@ -30,14 +30,22 @@ export function impermanentLoss(ratio: number): number {
 }
 
 /** Realised outcome of the benchmark position over `candles` (oldest first).
-    Assumption, shown in the UI: liquidity is taken as constant at `reserveUsd` (the API gives the current value only). */
+    The API gives liquidity only as of now. In a constant-product pool with no deposits or withdrawals, liquidity in
+    USD moves with the square root of the token price, so each day's liquidity is rebuilt as
+    reserveNow x sqrt(day's mid price / latest close). Without this, a coin that crashed would have its earlier volume
+    divided by today's shrunken pool and its fee yield overstated. Deposits, withdrawals and moves in the quote
+    token's own USD price are not captured; the UI says so. */
 export function lpOutcome(candles: Candle[], feePct: number | null, reserveUsd: number): LpOutcome | null {
   const cs = candles.filter(c => c.o > 0 && c.c > 0);
   if (cs.length === 0 || !(reserveUsd > 0)) return null;
-  const priceRatio = cs[cs.length - 1].c / cs[0].o;
+  const last = cs[cs.length - 1].c;
+  const priceRatio = last / cs[0].o;
   const il = impermanentLoss(priceRatio);
-  const volume = cs.reduce((s, c) => s + (c.v > 0 ? c.v : 0), 0);
-  const turnover = volume / reserveUsd;
+  let turnover = 0;
+  for (const c of cs) {
+    const reserveThen = reserveUsd * Math.sqrt(((c.o + c.c) / 2) / last);
+    if (c.v > 0 && reserveThen > 0) turnover += c.v / reserveThen;
+  }
   const feeYield = feePct != null && feePct >= 0 ? turnover * (feePct / 100) : null;
   const net = feeYield == null ? null : feeYield + il;
   const flags: LpFlag[] = [];
