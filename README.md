@@ -54,7 +54,13 @@ The full method, with its limits, is on the page itself. This is analytics, not 
 
 ### Screenshots
 
-<!-- Screenshots of /solana (headline, "Where LPs won / lost", segments) go in docs/solana/ and are linked here. -->
+Live page: https://www.alphaboard.xyz/solana (snapshot of 11 Dec 2026).
+
+![Headline: share of Solana pools where LPs beat holding](docs/solana/1-headline.png)
+
+![Where LPs lost: pools where price movement outran fees](docs/solana/2-where-lps-lost.png)
+
+![Who it worked for: results by DEX, pool age and liquidity](docs/solana/3-who-it-worked-for.png)
 
 ## Run it locally
 
