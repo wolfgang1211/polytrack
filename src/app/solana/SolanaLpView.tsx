@@ -155,6 +155,7 @@ export default function SolanaLpView({ snapshot }: { snapshot: SolanaLpSnapshot 
           <li><strong>LP vs hold:</strong> fees earned plus impermanent loss. Positive means the LP ended ahead of someone who simply held both tokens. It does not say whether either of them made money in dollars.</li>
           <li><strong>Exclusions:</strong> pools whose average daily volume is more than 50 times their liquidity, and tokens paired with themselves, are left out as not organic trading. Flags mark thin liquidity and short history.</li>
           <li><strong>Limits:</strong> PumpSwap pools created outside the launchpad pay LPs 0.25% and cannot be told apart in the data, so their fees are slightly understated. The market-cap tier is read at the time of the scan.</li>
+          <li><strong>Survivorship:</strong> the scan takes the pools that are most traded today. Pools that collapsed earlier in the week have dropped off that list, so the share of pools where LPs won is likely overstated. Pools younger than the window are measured from their first day and flagged as short history.</li>
           <li><strong>Coverage:</strong> the most-traded pools on each of the two DEXes, above $10K liquidity and $5K daily volume. Past results do not predict future results; this is not financial advice.</li>
         </ul>
         <div className="mt-4"><Attribution /></div>
