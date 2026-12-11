@@ -132,49 +132,54 @@ const page = load('src/lib/solanaLpPage.ts');
 const View = load('src/app/solana/SolanaLpView.tsx').default;
 const AT = new Date('2026-12-08T00:00:00Z');
 const pool = (address, o = {}) => ({
-  address, name: `SYN${address} / SOL`, dex: 'raydium-clmm', createdAtMs: AT.getTime() - 40 * 86_400_000, reserveUsd: 500_000,
-  volume24hUsd: 200_000, tx24h: 100, feePct: 0.25, baseTokenId: null, quoteTokenId: null, ...o,
+  address, name: `SYN${address} / SOL`, dex: 'pumpswap', createdAtMs: AT.getTime() - 40 * 86_400_000, reserveUsd: 500_000,
+  volume24hUsd: 200_000, tx24h: 100, feePct: 0.2, fdvUsd: 5_000_000, quotePriceUsd: 200, baseTokenId: null, quoteTokenId: null, ...o,
 });
 const flat = v => [candle(1, 1, 1, v), candle(2, 1, 1, v)];
 const pump = v => [candle(1, 1, 2, v), candle(2, 2, 4, v)];
 
-test('snapshot: break-even fee, share at each fee tier, abnormal volume excluded, segments', () => {
+test('snapshot: LP vs hold at the published LP share; out-of-scope and abnormal pools left out', () => {
   const s = page.buildSolanaLpSnapshot([
-    { pool: pool('A'), candles: flat(1_000_000) },                                   // no IL: break-even fee 0
-    { pool: pool('B', { dex: 'orca' }), candles: pump(1_000_000) },                  // IL -20% on 4x turnover: break-even 5%
-    { pool: pool('C', { feePct: null }), candles: flat(1_000_000) },                 // unknown fee is fine now
+    { pool: pool('A'), candles: flat(1_000_000) },                                   // no IL, fees 0.8% -> wins
+    { pool: pool('B', { dex: 'raydium', feePct: 0.22 }), candles: pump(1_000_000) }, // IL -20%, fees 0.88% -> loses
+    { pool: pool('C', { dex: 'orca', feePct: null }), candles: flat(1_000_000) },    // out of scope
     { pool: pool('W', { reserveUsd: 10_000 }), candles: flat(5_000_000) },           // 500x daily turnover: excluded
     { pool: pool('S', { name: 'XX / XX' }), candles: flat(1_000_000) },              // token paired with itself: excluded
     { pool: pool('D', { reserveUsd: 0 }), candles: flat(1) },                        // unusable
   ], AT, { scanned: 6 });
   assert.equal(s.status, 'ok');
-  assert.equal(s.measured, 3);
+  assert.equal(s.measured, 2);
   assert.equal(s.excluded, 2);
-  assert.equal(s.referenceFeePct, 0.25);
-  near(s.board.beatHoldShare, 2 / 3);
-  const b = s.winners.find(r => r.address === 'B');
-  near(b.outcome.breakEvenFeePct, 5);
-  near(b.outcome.net, 4 * 0.0025 - 0.2);
-  assert.equal(s.winners[s.winners.length - 1].address, 'B');
+  near(s.board.beatHoldShare, 0.5);
+  near(s.winners[0].outcome.net, 4 * 0.002);
+  assert.deepEqual(s.winners.map(r => r.address), ['A']);
   assert.deepEqual(s.losers.map(r => r.address), ['B']);
-  assert.deepEqual(s.tiers.map(t => t.feePct), [0.05, 0.25, 0.3, 1]);
-  assert.ok(s.tiers.every(t => t.board.pools === 3));
-  near(s.medianBreakEvenFeePct, 0);
-  assert.deepEqual(s.byDex.map(g => g.value).sort(), ['orca', 'raydium clmm']);
+  near(s.losers[0].outcome.net, 4 * 0.0022 - 0.2);
+  near(s.losers[0].outcome.breakEvenFeePct, 5);
+  assert.deepEqual(s.byDex.map(g => g.value).sort(), ['PumpSwap', 'Raydium AMM v4']);
   assert.equal(page.buildSolanaLpSnapshot([], AT).status, 'unavailable');
-  near(m.atFee(b.outcome, 6).net, 4 * 0.06 - 0.2);
-  assert.equal(m.atFee(b.outcome, 6).beatHold, true);
+  assert.equal(page.buildSolanaLpSnapshot([{ pool: pool('C', { feePct: null }), candles: flat(1) }], AT).status, 'unavailable');
 });
 
-test('view: states the result with the assumed fee, attribution and method; unavailable state shows no numbers', () => {
+test('LP share per DEX: published rates, PumpSwap low market-cap tier, other DEXes out of scope', () => {
+  assert.equal(page.lpFeePctFor(pool('A'), 200), 0.2);
+  assert.equal(page.lpFeePctFor(pool('A', { fdvUsd: 419 * 200 }), 200), 0.02);
+  assert.equal(page.lpFeePctFor(pool('A', { fdvUsd: 421 * 200 }), 200), 0.2);
+  assert.equal(page.lpFeePctFor(pool('A', { fdvUsd: null }), 200), 0.2);
+  assert.equal(page.lpFeePctFor(pool('A', { fdvUsd: 10 }), null), 0.2);
+  assert.equal(page.lpFeePctFor(pool('A', { dex: 'raydium', fdvUsd: 10 }), 200), 0.22);
+  assert.equal(page.lpFeePctFor(pool('A', { dex: 'orca' }), 200), null);
+  assert.equal(page.lpFeePctFor(pool('A', { dex: 'raydium-clmm' }), 200), null);
+});
+
+test('view: states the result, attribution and method; unavailable state shows no numbers', () => {
   const ok = renderToStaticMarkup(React.createElement(View, { snapshot: page.buildSolanaLpSnapshot([
     { pool: pool('A'), candles: flat(1_000_000) }, { pool: pool('B'), candles: pump(1_000_000) },
   ], AT) }));
   assert.match(ok, /data-testid="headline-share">50%</);
   assert.match(ok, /<strong>1 of 2<\/strong>/);
-  assert.match(ok, /charging a <!-- -->0\.25%<!-- --> fee|charging a 0\.25% fee/);
-  assert.match(ok, /Break-even fee/);
-  assert.match(ok, /does not report a fee tier/);
+  assert.match(ok, /PumpSwap and Raydium/);
+  assert.match(ok, /Concentrated-liquidity pools/);
   assert.match(ok, /Data by/);
   assert.match(ok, /Coingecko API/);
   assert.match(ok, /geckoterminal\.com\/solana\/pools\/A/);
@@ -185,65 +190,37 @@ test('view: states the result with the assumed fee, attribution and method; unav
   assert.match(down, /Coingecko API/);
 });
 
-test('loader: no key -> unavailable without requests; with key -> scan, fee tiers from multi, candles per pool', async () => {
-  const saved = process.env.COINGECKO_API_KEY;
-  delete process.env.COINGECKO_API_KEY;
-  let calls = 0;
-  const none = async () => { calls++; return { ok: true, json: async () => ({}) }; };
-  assert.equal((await page.loadSolanaLpSnapshot(none, AT)).reason, 'no_key');
-  assert.equal(calls, 0);
-  process.env.COINGECKO_API_KEY = 'SYNTHETIC-KEY';
-  const res = (address, fee) => ({ attributes: { address, name: `SYN${address}`, reserve_in_usd: '500000', volume_usd: { h24: '100000' }, pool_fee_percentage: fee }, relationships: { dex: { data: { id: 'orca' } } } });
-  const urls = [];
-  const fetcher = async url => {
-    urls.push(url);
+test('loader: no key -> unavailable without requests; with key -> per-DEX scan, published LP share, candles per pool', async () => {
+  const savedPro = process.env.COINGECKO_API_KEY, savedDemo = process.env.COINGECKO_DEMO_API_KEY;
+  delete process.env.COINGECKO_API_KEY; delete process.env.COINGECKO_DEMO_API_KEY;
+  let n = 0;
+  assert.equal((await page.loadSolanaLpSnapshot(async () => { n++; return { ok: true, json: async () => ({}) }; }, AT)).reason, 'no_key');
+  assert.equal(n, 0);
+  process.env.COINGECKO_DEMO_API_KEY = 'SYNTHETIC-DEMO';
+  const res = (address, o = {}) => ({ attributes: { address, name: `SYN${address} / SOL`, reserve_in_usd: '500000', volume_usd: { h24: '100000' }, fdv_usd: '5000000', quote_token_price_usd: '200', pool_fee_percentage: null, ...o } });
+  const calls = [];
+  const fetcher = async (url, init) => {
+    calls.push({ url, init });
     let body = {};
-    if (url.includes('/pools/megafilter')) body = { data: url.includes('page=1&') ? [res('A', null), res('B', null)] : [] };
-    else if (url.includes('/pools/multi/')) body = { data: [res('A', '0.3'), res('B', '0.3')] };
+    if (url.includes('/dexes/pumpswap/pools?page=1&')) body = { data: [res('A'), res('TINY', { reserve_in_usd: '50' }), res('LOW', { fdv_usd: '20000' }), ...Array.from({ length: 150 }, (_, i) => res(`P${i}`))] };
+    else if (url.includes('/dexes/raydium/pools?page=1&')) body = { data: [res('R1'), res('R2')] };
     else if (url.includes('/ohlcv/day')) body = { data: { attributes: { ohlcv_list: [[200, 1, 1, 1, 1, 1000000], [100, 1, 1, 1, 1, 1000000]] } } };
     return { ok: true, json: async () => body };
   };
   try {
     const s = await page.loadSolanaLpSnapshot(fetcher, AT);
     assert.equal(s.status, 'ok');
-    assert.equal(s.scanned, 2);
-    assert.equal(s.board.pools, 2);
-    assert.equal(s.winners[0].feePct, 0.3);
-    assert.equal(s.measured, 2);
-    assert.equal(s.complete, true); // trailing empty pages mean the list ended, not a failure
-    assert.equal(urls.filter(u => u.includes('/ohlcv/day')).length, 2);
-    assert.ok(urls.every(u => !u.includes('SYNTHETIC-KEY')));
-  } finally {
-    if (saved === undefined) delete process.env.COINGECKO_API_KEY; else process.env.COINGECKO_API_KEY = saved;
-  }
-});
-
-test('demo plan: public root and demo header, top-pools scan with the floor applied locally, pool cap', async () => {
-  const savedPro = process.env.COINGECKO_API_KEY, savedDemo = process.env.COINGECKO_DEMO_API_KEY;
-  delete process.env.COINGECKO_API_KEY;
-  process.env.COINGECKO_DEMO_API_KEY = 'SYNTHETIC-DEMO';
-  const res = (address, reserve) => ({ attributes: { address, name: `SYN${address}`, reserve_in_usd: String(reserve), volume_usd: { h24: '900000' }, pool_fee_percentage: '0.25' }, relationships: { dex: { data: { id: 'orca' } } } });
-  const calls = [];
-  const fetcher = async (url, init) => {
-    calls.push({ url, init });
-    let body = {};
-    if (/\/networks\/solana\/pools\?page=1&/.test(url)) body = { data: [res('A', 500000), res('TINY', 50), ...Array.from({ length: 130 }, (_, i) => res(`P${i}`, 400000))] };
-    else if (url.includes('/pools/multi/')) body = { data: [] };
-    else if (url.includes('/ohlcv/day')) body = { data: { attributes: { ohlcv_list: [[100, 1, 1, 1, 1, 1000]] } } };
-    return { ok: true, json: async () => body };
-  };
-  try {
-    assert.equal(cg.coingeckoPlan(), 'demo');
-    const s = await page.loadSolanaLpSnapshot(fetcher, AT);
-    assert.equal(s.status, 'ok');
-    assert.equal(s.scanned, page.SOLANA_LP_DEMO_MAX_POOLS);
-    assert.ok(calls.every(c => c.url.startsWith('https://api.coingecko.com/api/v3/onchain/')));
-    assert.ok(calls.every(c => c.init.headers['x-cg-demo-api-key'] === 'SYNTHETIC-DEMO' && !c.url.includes('SYNTHETIC-DEMO')));
-    assert.ok(!calls.some(c => c.url.includes('megafilter')));
+    assert.equal(s.scanned, page.SOLANA_LP_MAX_POOLS.demo);
+    assert.equal(s.complete, true);
+    const rows = [...s.winners, ...s.losers];
+    assert.ok(calls.every(c => c.url.startsWith('https://api.coingecko.com/api/v3/onchain/') && c.init.headers['x-cg-demo-api-key'] === 'SYNTHETIC-DEMO' && !c.url.includes('SYNTHETIC-DEMO')));
     assert.ok(!calls.some(c => c.url.includes('/TINY/')));
-    assert.equal(calls.filter(c => c.url.includes('/pools/multi/')).length, 4); // 120 addresses, 30 per call
-    process.env.COINGECKO_API_KEY = 'SYNTHETIC-KEY';
-    assert.equal(cg.coingeckoPlan(), 'pro');
+    assert.ok(calls.some(c => c.url.includes('/R1/')) && calls.some(c => c.url.includes('/R2/')), 'second DEX is not starved by the pool cap');
+    assert.equal(calls.filter(c => c.url.includes('/ohlcv/day')).length, page.SOLANA_LP_MAX_POOLS.demo);
+    assert.deepEqual(s.byDex.map(g => g.value).sort(), ['PumpSwap', 'Raydium AMM v4']);
+    assert.ok(rows.every(r => [0.2, 0.22, 0.02].includes(r.feePct)));
+    const empty = await page.loadSolanaLpSnapshot(async () => ({ ok: true, json: async () => ({}) }), AT);
+    assert.equal(empty.status, 'unavailable');
   } finally {
     if (savedPro === undefined) delete process.env.COINGECKO_API_KEY; else process.env.COINGECKO_API_KEY = savedPro;
     if (savedDemo === undefined) delete process.env.COINGECKO_DEMO_API_KEY; else process.env.COINGECKO_DEMO_API_KEY = savedDemo;

@@ -8,7 +8,7 @@ export const revalidate = 3600;
 export const maxDuration = 300;
 
 const TITLE = 'Solana LP Scoreboard: Did Liquidity Providers Beat Holding?';
-const DESCRIPTION = 'The share of actively traded Solana pools where a passive LP position beat holding over the last 7 days: fees earned versus impermanent loss, by DEX, pool age and liquidity. Data by Coingecko API.';
+const DESCRIPTION = 'The share of long-tail Solana pools on PumpSwap and Raydium where liquidity providers beat holding over the last 7 days: fees earned versus impermanent loss, by DEX, pool age and liquidity. Data by Coingecko API.';
 
 export const metadata: Metadata = {
   title: TITLE,

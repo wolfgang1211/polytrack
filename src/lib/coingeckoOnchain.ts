@@ -31,6 +31,8 @@ export interface SolanaPool {
   volume24hUsd: number;
   tx24h: number;
   feePct: number | null;   // pool_fee_percentage; null when the API does not report it
+  fdvUsd: number | null;
+  quotePriceUsd: number | null;
   baseTokenId: string | null;
   quoteTokenId: string | null;
 }
@@ -79,6 +81,8 @@ export function parsePool(resource: unknown): SolanaPool | null {
     volume24hUsd: num(obj(a.volume_usd).h24),
     tx24h: num(tx.buys) + num(tx.sells),
     feePct: numOrNull(a.pool_fee_percentage) ?? feeFromName(a.name),
+    fdvUsd: numOrNull(a.fdv_usd),
+    quotePriceUsd: numOrNull(a.quote_token_price_usd),
     baseTokenId: relId('base_token'),
     quoteTokenId: relId('quote_token'),
   };
@@ -151,6 +155,14 @@ export async function megafilter(q: MegafilterQuery, fetcher: Fetcher = fetch): 
 export async function topPools(page: number, fetcher: Fetcher = fetch): Promise<SolanaPool[]> {
   const body = obj(await get(`/networks/${NETWORK}/pools?page=${page}&sort=h24_volume_usd_desc&include=dex`, fetcher));
   return Array.isArray(body.data) ? body.data.map(parsePool).filter((p): p is SolanaPool => p !== null) : [];
+}
+
+/** Top pools of one Solana DEX by 24h volume (up to 20 per page; pages beyond 10 need the Analyst plan). */
+export async function dexPools(dex: string, page: number, fetcher: Fetcher = fetch): Promise<SolanaPool[]> {
+  const body = obj(await get(`/networks/${NETWORK}/dexes/${encodeURIComponent(dex)}/pools?page=${page}&sort=h24_volume_usd_desc`, fetcher));
+  if (!Array.isArray(body.data)) return [];
+  // This endpoint is already scoped to one DEX, so the DEX is stamped on rows whose relationship is missing.
+  return body.data.map(parsePool).filter((p): p is SolanaPool => p !== null).map(p => ({ ...p, dex: p.dex ?? dex }));
 }
 
 /** Pool data for several addresses per call (50 on paid plans, 30 on Demo); this is where pool_fee_percentage comes from. */
