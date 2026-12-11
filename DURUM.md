@@ -5,6 +5,10 @@
 - Son oturum: Cowork (Claude Opus 5.5), Hermes'ten devir. Yusuf bu turda commit, `cowork/kalshi` branch'ine push ve Vercel preview deploy'una açıkça izin verdi; production, main'e merge ve dosya silme hâlâ onaya bağlı.
 - Çalışma sırası: **ONAY BEKLİYOR** (açık iş yok).
 
+## Yayın: Solana LP Scoreboard (/solana) (2026-12-11, Yusuf onayıyla)
+- `solana-lp` dalı main'e merge commit ile alındı (main ilerlediği için ff değil; çakışma yok, yalnız yeni dosyalar + README/.env.example/.gitignore). Amaç: CoinGecko x Superteam Long Tail hackathonu için jürinin açabileceği canlı sayfa.
+- Mevcut sayfalara dokunulmadı; /solana yeni rota. Veri CoinGecko onchain API (Demo anahtar), KV önbellek, revalidate 3600.
+
 ## Yayın: iletişim e-postası + yeni konumlandırma (2026-12-08, Yusuf onayıyla)
 - main `d9d25b9` (ff merge), production dpl_BA5TZ1GqjFdGdzbc9gtTbctfC4H7 READY. Merge öncesi node --test 529/529, tsc 0. Canlıda ana sayfa başlığı "AlphaBoard: Prediction Market & LP Analytics", About'ta 2 mailto linki doğrulandı.
 - Sonraki küçük adım: araç listesi başvuruları (metin onayı bekleniyor); 10 Aralık'ta Kalshi Backtest ve Vacancy Radar.
