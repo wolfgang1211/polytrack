@@ -143,28 +143,34 @@ const pool = (address, o = {}) => ({
 const flat = v => [candle(1, 1, 1, v), candle(2, 1, 1, v)];
 const pump = v => [candle(1, 1, 2, v), candle(2, 2, 4, v)];
 
-test('snapshot: LP vs hold at the published LP share; out-of-scope and abnormal pools left out', () => {
+test('snapshot: headline covers Raydium only; PumpSwap is a separate note; out-of-scope and abnormal pools left out', () => {
+  const ray = (address, o = {}) => pool(address, { dex: 'raydium', feePct: 0.22, ...o });
   const s = page.buildSolanaLpSnapshot([
-    { pool: pool('A'), candles: flat(1_000_000) },                                   // no IL, fees 0.8% -> wins
-    { pool: pool('B', { dex: 'raydium', feePct: 0.22 }), candles: pump(1_000_000) }, // IL -20%, fees 0.88% -> loses
+    { pool: ray('A'), candles: flat(1_000_000) },                                    // no IL, fees 0.88% -> wins
+    { pool: ray('B'), candles: pump(1_000_000) },                                    // IL -20% -> loses
+    { pool: pool('P'), candles: flat(1_000_000) },                                   // PumpSwap: note only
     { pool: pool('C', { dex: 'orca', feePct: null }), candles: flat(1_000_000) },    // out of scope
-    { pool: pool('W', { reserveUsd: 10_000 }), candles: flat(5_000_000) },           // 500x daily turnover: excluded
-    { pool: pool('S', { name: 'XX / XX' }), candles: flat(1_000_000) },              // token paired with itself: excluded
-    { pool: pool('D', { reserveUsd: 0 }), candles: flat(1) },                        // unusable
-  ], AT, { scanned: 6 });
+    { pool: ray('W', { reserveUsd: 10_000 }), candles: flat(5_000_000) },            // 500x daily turnover: excluded
+    { pool: ray('S', { name: 'XX / XX' }), candles: flat(1_000_000) },               // token paired with itself: excluded
+    { pool: ray('D', { reserveUsd: 0 }), candles: flat(1) },                         // unusable
+  ], AT, { scanned: 7 });
   assert.equal(s.status, 'ok');
+  assert.equal(s.primaryDex, 'Raydium AMM v4');
   assert.equal(s.measured, 2);
   assert.equal(s.excluded, 2);
+  assert.equal(s.board.pools, 2);
   near(s.board.beatHoldShare, 0.5);
-  near(s.winners[0].outcome.net, 4 * 0.002);
+  near(s.winners[0].outcome.net, 4 * 0.0022);
   assert.deepEqual(s.winners.map(r => r.address), ['A']);
   assert.deepEqual(s.losers.map(r => r.address), ['B']);
   const turnB = 2 / Math.sqrt(1.5 / 4) + 2 / Math.sqrt(3 / 4);
   near(s.losers[0].outcome.net, turnB * 0.0022 - 0.2);
   near(s.losers[0].outcome.breakEvenFeePct, (0.2 / turnB) * 100);
-  assert.deepEqual(s.byDex.map(g => g.value).sort(), ['PumpSwap', 'Raydium AMM v4']);
+  assert.deepEqual(s.secondary.map(x => [x.dex, x.board.pools, x.board.beatHold]), [['PumpSwap', 1, 1]]);
+  assert.ok(![...s.winners, ...s.losers].some(r => r.address === 'P'), 'PumpSwap pools stay out of the headline tables');
   assert.equal(page.buildSolanaLpSnapshot([], AT).status, 'unavailable');
   assert.equal(page.buildSolanaLpSnapshot([{ pool: pool('C', { feePct: null }), candles: flat(1) }], AT).status, 'unavailable');
+  assert.equal(page.buildSolanaLpSnapshot([{ pool: pool('P'), candles: flat(1_000_000) }], AT).status, 'unavailable', 'no primary-DEX pools -> no headline');
 });
 
 test('LP share per DEX: published rates, PumpSwap low market-cap tier, other DEXes out of scope', () => {
@@ -178,17 +184,22 @@ test('LP share per DEX: published rates, PumpSwap low market-cap tier, other DEX
   assert.equal(page.lpFeePctFor(pool('A', { dex: 'raydium-clmm' }), 200), null);
 });
 
-test('view: states the result, attribution and method; unavailable state shows no numbers', () => {
+test('view: Raydium headline, PumpSwap note, attribution and method; unavailable state shows no numbers', () => {
+  const ray = (address, o = {}) => pool(address, { dex: 'raydium', feePct: 0.22, ...o });
   const ok = renderToStaticMarkup(React.createElement(View, { snapshot: page.buildSolanaLpSnapshot([
-    { pool: pool('A'), candles: flat(1_000_000) }, { pool: pool('B'), candles: pump(1_000_000) },
+    { pool: ray('A'), candles: flat(1_000_000) }, { pool: ray('B'), candles: pump(1_000_000) }, { pool: pool('P'), candles: flat(1_000_000) },
   ], AT) }));
   assert.match(ok, /data-testid="headline-share">50%</);
   assert.match(ok, /<strong>1 of 2<\/strong>/);
-  assert.match(ok, /PumpSwap and Raydium/);
+  assert.match(ok, /pools on Raydium \(Standard AMM v4\)/);
+  assert.match(ok, /PumpSwap<!-- --> is reported separately|PumpSwap is reported separately/);
+  assert.match(ok, /too few pools to draw a conclusion/);
+  assert.doesNotMatch(ok, /By DEX/);
   assert.match(ok, /Concentrated-liquidity pools/);
   assert.match(ok, /Data by/);
   assert.match(ok, /Coingecko API/);
   assert.match(ok, /geckoterminal\.com\/solana\/pools\/A/);
+  assert.doesNotMatch(ok, /geckoterminal\.com\/solana\/pools\/P"/);
   assert.doesNotMatch(ok, /NaN|undefined/);
   const down = renderToStaticMarkup(React.createElement(View, { snapshot: { status: 'unavailable', generatedAt: AT.toISOString(), reason: 'no_key' } }));
   assert.match(down, /temporarily unavailable/);
@@ -223,7 +234,8 @@ test('loader: no key -> unavailable without requests; with key -> per-DEX scan, 
     assert.ok(!calls.some(c => c.url.includes('/TINY/')));
     assert.ok(calls.some(c => c.url.includes('/R1/')) && calls.some(c => c.url.includes('/R2/')), 'second DEX is not starved by the pool cap');
     assert.equal(calls.filter(c => c.url.includes('/ohlcv/day')).length, page.SOLANA_LP_MAX_POOLS.demo);
-    assert.deepEqual(s.byDex.map(g => g.value).sort(), ['PumpSwap', 'Raydium AMM v4']);
+    assert.equal(s.primaryDex, 'Raydium AMM v4');
+    assert.deepEqual(s.secondary.map(x => x.dex), ['PumpSwap']);
     assert.ok(rows.every(r => [0.2, 0.22, 0.02].includes(r.feePct)));
     const empty = await page.loadSolanaLpSnapshot(async () => ({ ok: true, json: async () => ({}) }), AT);
     assert.equal(empty.status, 'unavailable');

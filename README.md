@@ -6,11 +6,12 @@ AlphaBoard ([alphaboard.xyz](https://www.alphaboard.xyz)) is a prediction-market
 
 **Question it answers:** did providing liquidity on long-tail Solana pools beat simply holding the same two tokens?
 
-For the most-traded PumpSwap and Raydium Standard AMM v4 pools, the page takes the last 7 days of onchain data, compares the trading fees an LP earned with the impermanent loss from price movement, and shows:
+For the most-traded Raydium Standard AMM v4 pools, the page takes the last 7 days of onchain data, compares the trading fees an LP earned with the impermanent loss from price movement, and shows:
 
 - a headline share of pools where LPs came out ahead of holding, with the median result
 - the pools where LPs won and lost by the widest margin
-- breakdowns by DEX, pool age and pool liquidity
+- breakdowns by pool age and pool liquidity
+- a separate note for PumpSwap, measured the same way; too few of its most-traded pools pass the liquidity filter to be part of the headline
 - a method section that states every assumption and limit, including the survivorship bias of the scan
 
 Every screen that shows data carries "Data by Coingecko API". Pools with missing or abnormal data are excluded and counted, never guessed.

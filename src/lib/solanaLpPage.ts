@@ -17,7 +17,7 @@ export const SOLANA_LP_TOP_N = 15;
 export const SOLANA_LP_CONCURRENCY = 8;
 export const SOLANA_LP_MAX_POOLS = { pro: 300, demo: 100 } as const; // Demo: 10k calls/month, ~110 calls per refresh
 export const SOLANA_LP_CACHE_SEC = { pro: 3600, demo: 8 * 3600 } as const;
-const CACHE_KEY = 'solana-lp:snapshot:v6';
+const CACHE_KEY = 'solana-lp:snapshot:v7';
 let memo: SolanaLpSnapshot | null = null; // warm-instance copy, used when KV is not configured
 
 /* Scope: constant-product DEXes only. There the benchmark (a passive position across the whole price range) is how
@@ -30,6 +30,9 @@ let memo: SolanaLpSnapshot | null = null; // warm-instance copy, used when KV is
      the lower canonical rate is used for all.
    - Raydium Standard AMM v4: 0.25% swap fee, 88% of it (0.22% of each trade) to LPs (docs.raydium.io). */
 export interface DexConfig { id: string; label: string; lpFeePct: number; pages: number; source: string }
+/* The headline covers the primary DEX only. On the free plan the PumpSwap list is dominated by pools under $5K of
+   liquidity, so only a handful pass the filters; they are reported in a separate note, not mixed into the headline. */
+export const SOLANA_LP_PRIMARY_DEX = 'raydium';
 export const SOLANA_LP_DEXES: DexConfig[] = [
   { id: 'pumpswap', label: 'PumpSwap', lpFeePct: 0.2, pages: 6, source: 'https://pump.fun/docs/fees' },
   { id: 'raydium', label: 'Raydium AMM v4', lpFeePct: 0.22, pages: 4, source: 'https://docs.raydium.io/raydium/protocol/protocol-fees' },
@@ -71,11 +74,12 @@ export type SolanaLpSnapshot =
     measured: number;         // pools in the result
     excluded: number;         // left out: abnormal volume or a token paired with itself
     complete: boolean;        // false when part of the scan failed
-    board: Scoreboard;
+    board: Scoreboard;        // primary DEX only
+    primaryDex: string;
+    secondary: { dex: string; board: Scoreboard }[]; // other in-scope DEXes, reported as a note
     medianBreakEvenFeePct: number | null;
     winners: SolanaLpRow[];   // best LP result against holding first
     losers: SolanaLpRow[];    // worst first
-    byDex: SegmentRow[];
     byAge: SegmentRow[];
     bySize: SegmentRow[];
   };
@@ -115,18 +119,22 @@ export function buildSolanaLpSnapshot(
     });
     scored.push({ key: pool.address, outcome, segment: { dex, age: ageBucket(pool.createdAtMs, now), size: liquidityBucket(pool.reserveUsd) } });
   }
-  if (rows.length === 0) return { status: 'unavailable', generatedAt: at, reason: 'no_data' };
-  const byNet = [...rows].sort((a, b) => (b.outcome.net as number) - (a.outcome.net as number) || a.address.localeCompare(b.address));
+  const primaryLabel = SOLANA_LP_DEXES.find(d => d.id === SOLANA_LP_PRIMARY_DEX)?.label ?? SOLANA_LP_PRIMARY_DEX;
+  const main = rows.filter(r => r.dex === primaryLabel);
+  const mainScored = scored.filter(p => p.segment?.dex === primaryLabel);
+  if (main.length === 0) return { status: 'unavailable', generatedAt: at, reason: 'no_data' };
+  const byNet = [...main].sort((a, b) => (b.outcome.net as number) - (a.outcome.net as number) || a.address.localeCompare(b.address));
   return {
     status: 'ok', generatedAt: at, windowDays,
-    scanned: opts.scanned ?? inputs.length, measured: rows.length, excluded: usable - rows.length, complete: opts.complete ?? true,
-    board: scoreboard(scored),
-    medianBreakEvenFeePct: medianOf(rows.map(r => r.outcome.breakEvenFeePct as number)),
+    scanned: opts.scanned ?? inputs.length, measured: main.length, excluded: usable - rows.length, complete: opts.complete ?? true,
+    board: scoreboard(mainScored),
+    primaryDex: primaryLabel,
+    secondary: scoreboardBy(scored.filter(p => p.segment?.dex !== primaryLabel), 'dex').map(g => ({ dex: g.value, board: g.board })),
+    medianBreakEvenFeePct: medianOf(main.map(r => r.outcome.breakEvenFeePct as number)),
     winners: byNet.filter(r => r.outcome.beatHold).slice(0, SOLANA_LP_TOP_N),
     losers: byNet.filter(r => !r.outcome.beatHold).slice(-SOLANA_LP_TOP_N).reverse(),
-    byDex: scoreboardBy(scored, 'dex'),
-    byAge: scoreboardBy(scored, 'age'),
-    bySize: scoreboardBy(scored, 'size'),
+    byAge: scoreboardBy(mainScored, 'age'),
+    bySize: scoreboardBy(mainScored, 'size'),
   };
 }
 

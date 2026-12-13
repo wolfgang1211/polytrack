@@ -5,6 +5,11 @@
 - Son oturum: Cowork (Claude Opus 5.5), Hermes'ten devir. Yusuf bu turda commit, `cowork/kalshi` branch'ine push ve Vercel preview deploy'una açıkça izin verdi; production, main'e merge ve dosya silme hâlâ onaya bağlı.
 - Çalışma sırası: **ONAY BEKLİYOR** (açık iş yok).
 
+## /solana: Raydium ağırlıklı başlık (2026-12-13, branch `solana-lp`, ONAY BEKLİYOR: main'e merge)
+- Yusuf'un kararı: veri neredeyse tamamen Raydium olduğu için başlık rakamı yalnız Raydium AMM v4 havuzlarını kapsasın, PumpSwap ayrı küçük not olarak gösterilsin.
+- Değişen: `solanaLpPage.ts` (başlık, tablolar ve kırılımlar yalnız birincil DEX; `secondary` notu; önbellek anahtarı v7), `SolanaLpView.tsx` (metinler, "By DEX" tablosu kalktı), `page.tsx` açıklaması, README kapsam cümleleri, testler.
+- Oturum: claude.ai bulut oturumu (Yusuf'un `solana-lp` dalına commit ve push izniyle). Production ve main'e merge onaya bağlı.
+
 ## Yayın: Solana LP Scoreboard (/solana) (2026-12-11, Yusuf onayıyla)
 - `solana-lp` dalı main'e merge commit ile alındı (main ilerlediği için ff değil; çakışma yok, yalnız yeni dosyalar + README/.env.example/.gitignore). Amaç: CoinGecko x Superteam Long Tail hackathonu için jürinin açabileceği canlı sayfa.
 - Mevcut sayfalara dokunulmadı; /solana yeni rota. Veri CoinGecko onchain API (Demo anahtar), KV önbellek, revalidate 3600.
