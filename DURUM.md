@@ -5,7 +5,10 @@
 - Son oturum: Cowork (Claude Opus 5.5), Hermes'ten devir. Yusuf bu turda commit, `cowork/kalshi` branch'ine push ve Vercel preview deploy'una açıkça izin verdi; production, main'e merge ve dosya silme hâlâ onaya bağlı.
 - Çalışma sırası: **ONAY BEKLİYOR** (açık iş yok).
 
-## /solana: Raydium ağırlıklı başlık (2026-12-13, branch `solana-lp`, ONAY BEKLİYOR: main'e merge)
+## /solana menüde (2026-12-13, Yusuf onayıyla production)
+- "Solana LP" üst menüye (Liquidity'den sonra), "Solana LP Scoreboard" footer ürün linklerine ve `/solana` sitemap canlı sayfalarına eklendi. Menü sırası ve sitemap testleri buna göre güncellendi.
+
+## /solana: Raydium ağırlıklı başlık (2026-12-13, Yusuf onayıyla production, main `574aa84`)
 - Yusuf'un kararı: veri neredeyse tamamen Raydium olduğu için başlık rakamı yalnız Raydium AMM v4 havuzlarını kapsasın, PumpSwap ayrı küçük not olarak gösterilsin.
 - Değişen: `solanaLpPage.ts` (başlık, tablolar ve kırılımlar yalnız birincil DEX; `secondary` notu; önbellek anahtarı v7), `SolanaLpView.tsx` (metinler, "By DEX" tablosu kalktı), `page.tsx` açıklaması, README kapsam cümleleri, testler.
 - Oturum: claude.ai bulut oturumu (Yusuf'un `solana-lp` dalına commit ve push izniyle). Production ve main'e merge onaya bağlı.

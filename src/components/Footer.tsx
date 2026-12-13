@@ -4,6 +4,7 @@ import Logo from '@/components/Logo';
 const PRODUCT_LINKS = [
   { href: '/markets',     label: 'Markets' },
   { href: '/liquidity',   label: 'Liquidity Hub' },
+  { href: '/solana',      label: 'Solana LP Scoreboard' },
   { href: '/leaderboard', label: 'Leaderboard' },
   { href: '/activity',    label: 'Activity' },
   { href: '/checker',     label: 'Wallet Checker' },

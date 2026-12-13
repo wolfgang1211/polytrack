@@ -11,6 +11,7 @@ import ThemeSelect from '@/components/ThemeSelect';
 const NAV_LINKS = [
   { href: '/markets',     label: 'Markets'     },
   { href: '/liquidity',   label: 'Liquidity'   },
+  { href: '/solana',      label: 'Solana LP'   },
   { href: '/leaderboard', label: 'Leaderboard' },
   { href: '/activity',    label: 'Activity'    },
   { href: '/checker',     label: 'Wallet Checker' },
